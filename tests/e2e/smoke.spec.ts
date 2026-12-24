@@ -88,4 +88,79 @@ test.describe("CareerAlign AI End-to-End Audit", () => {
     await page.goto("/non-existent-route-audit");
     await expect(page.getByText("404")).toBeVisible();
   });
+
+  test("verifies homepage, mobile hamburger menu, responsive widths, template modal, pricing staging, privacy/terms, and SEO", async ({
+    page,
+    request,
+  }) => {
+    // SEO endpoints
+    const sitemapRes = await request.get("/sitemap.xml");
+    expect(sitemapRes.status()).toBe(200);
+    const robotsRes = await request.get("/robots.txt");
+    expect(robotsRes.status()).toBe(200);
+
+    // Homepage content checks
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(page.getByText("18 ATS-friendly templates")).toBeVisible();
+    await expect(page.getByText("Sample ATS Est: 92/100 (Demo)")).toBeVisible();
+    await expect(page.getByText("Enter Details")).toBeVisible();
+    await expect(page.getByText("Match Job Description")).toBeVisible();
+    await expect(page.getByText("Export Resume")).toBeVisible();
+
+    // Responsive overflow check across all required widths on / and /templates
+    const widths = [360, 390, 768, 1024, 1440, 1920];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      const homeOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(homeOverflow, `Horizontal overflow on / at ${width}px`).toBe(false);
+
+      await page.goto("/templates");
+      const tplOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(tplOverflow, `Horizontal overflow on /templates at ${width}px`).toBe(false);
+    }
+
+    // Mobile hamburger menu check at 360px
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/");
+    const menuBtn = page.getByRole("button", { name: /Open navigation menu/i });
+    await expect(menuBtn).toBeVisible();
+    await menuBtn.click();
+    const mobileNav = page.locator("#mobile-nav-menu");
+    await expect(mobileNav).toBeVisible();
+    for (const label of ["Home", "Templates", "Resume Builder", "ATS Checker", "LaTeX Studio", "Help", "Sign In"]) {
+      await expect(mobileNav.getByRole("link", { name: label })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(mobileNav).toBeHidden();
+
+    // Template gallery fullscreen preview modal
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/templates");
+    await page.getByRole("button", { name: /^Preview$/i }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "A4" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "US Letter" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // Free non-commercial staging mode on /pricing
+    await page.goto("/pricing");
+    await expect(page.getByText(/Free Non-Commercial Staging Mode/i)).toBeVisible();
+    await expect(page.getByText("₹499")).toHaveCount(0);
+
+    // Updated Privacy & Terms disclosures
+    await page.goto("/privacy");
+    await expect(page.getByText(/Supabase Database & Storage/i)).toBeVisible();
+    await expect(page.getByText(/External AI Processing & User Consent/i)).toBeVisible();
+
+    await page.goto("/terms");
+    await expect(page.getByText(/ATS Estimator Disclaimer/i)).toBeVisible();
+  });
 });

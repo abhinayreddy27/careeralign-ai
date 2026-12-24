@@ -16,6 +16,7 @@ const serverEnvSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional().default(""),
   RAZORPAY_KEY_SECRET: z.string().optional().default(""),
   NEXT_PUBLIC_RAZORPAY_ENABLED: z.string().optional().default("false"),
+  NEXT_PUBLIC_BILLING_ENABLED: z.string().optional().default("false"),
   AI_DAILY_LIMIT_FREE: z.coerce.number().int().positive().default(15),
   AI_DAILY_LIMIT_PRO: z.coerce.number().int().positive().default(200),
   MAX_UPLOAD_SIZE_MB: z.coerce.number().int().positive().default(10),

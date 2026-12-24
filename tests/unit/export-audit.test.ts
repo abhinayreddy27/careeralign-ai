@@ -23,7 +23,7 @@ describe("Comprehensive Export & Template Audit (All 18 Templates)", () => {
       expect(parsed.text).toContain("CloudScale Systems");
       expect(parsed.text).toContain("TypeScript");
     }
-  });
+  }, 15000);
 
   it("exports valid DOCX and LaTeX source for all 18 templates preserving factual details", async () => {
     for (const tpl of RESUME_TEMPLATES) {

@@ -8,6 +8,9 @@ export interface ResumeTemplateMeta {
     | "Fresher & Academic"
     | "Leadership & Modern";
   description: string;
+  recommendedRole: string;
+  pageFormat: string;
+  supportedFormats: string[];
   isAtsFriendly: boolean;
   isPro: boolean;
   licenseName: string;
@@ -19,7 +22,32 @@ export interface ResumeTemplateMeta {
   fontPreference: "Inter" | "Georgia" | "Times New Roman" | "Calibri";
 }
 
-export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
+const DEFAULT_FORMATS = ["PDF", "DOCX", "LaTeX", "HTML", "Markdown", "TXT"];
+
+const ROLE_BY_TEMPLATE: Record<string, string> = {
+  "traditional-ats": "All Corporate & Engineering Roles",
+  "jakes-resume": "Software & Systems Engineers",
+  "jakes-fresher": "CS / Engineering Freshers",
+  "harvard-style": "Consulting, Finance & Academia",
+  "software-developer": "Full-Stack & Backend Developers",
+  cybersecurity: "Security Analysts & AppSec Engineers",
+  "cloud-engineer": "Cloud Architects (AWS / GCP / Azure)",
+  "devops-engineer": "DevOps, SRE & Platform Engineers",
+  "data-analyst": "Data & Business Intelligence Analysts",
+  "data-scientist": "Data Scientists & ML Engineers",
+  "indian-fresher": "B.Tech / B.E. Campus Placements",
+  internship: "Summer / Co-op Intern Applicants",
+  "experienced-pro": "Mid-to-Senior Professionals (4–12 yrs)",
+  "academic-cv": "Researchers, PhD & Faculty Candidates",
+  "modern-minimal": "Product, Design & Tech Leads",
+  executive: "VP, Director & Principal Leadership",
+  "international-cv": "Europe, UK & APAC Applicants (A4)",
+  "biodata-format": "Campus & Formal Biodata Submissions",
+};
+
+const RAW_TEMPLATES: Array<
+  Omit<ResumeTemplateMeta, "recommendedRole" | "pageFormat" | "supportedFormats">
+> = [
   {
     id: "traditional-ats",
     name: "Traditional ATS Resume",
@@ -293,6 +321,18 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
     fontPreference: "Calibri",
   },
 ];
+
+export const RESUME_TEMPLATES: ResumeTemplateMeta[] = RAW_TEMPLATES.map((t) => ({
+  ...t,
+  recommendedRole: ROLE_BY_TEMPLATE[t.id] || "General Roles",
+  pageFormat:
+    t.id === "academic-cv" || t.id === "experienced-pro"
+      ? "Multi-Page (A4 & US Letter)"
+      : t.id === "international-cv"
+        ? "A4 / Multi-Page"
+        : "1 Page / Multi-Page (A4 & US Letter)",
+  supportedFormats: DEFAULT_FORMATS,
+}));
 
 export function getTemplateById(id: string): ResumeTemplateMeta {
   return (
