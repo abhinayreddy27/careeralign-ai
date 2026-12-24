@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: careeralign-latex-compiler
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/latex-compiler/Dockerfile
+    dockerContext: ./services/latex-compiler
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4001"
+      - key: LATEX_COMPILER_API_KEY
+        generateValue: true

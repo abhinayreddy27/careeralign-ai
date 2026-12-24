@@ -1,0 +1,23 @@
+services:
+  latex-compiler:
+    build:
+      context: ./services/latex-compiler
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:4001:4001"
+    environment:
+      - PORT=4001
+      - LATEX_COMPILER_API_KEY=${LATEX_COMPILER_API_KEY:-dev-latex-secret}
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    restart: unless-stopped
