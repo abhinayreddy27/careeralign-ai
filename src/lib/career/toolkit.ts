@@ -1,0 +1,125 @@
+import { ResumeData } from "@/lib/schema/resume";
+import { analyzeResumeAts } from "@/lib/ats/engine";
+
+export interface CgpaFormula {
+  id: string;
+  university: string;
+  formulaLabel: string;
+  convert: (cgpa: number) => number;
+}
+
+export const VERIFIED_CGPA_FORMULAS: CgpaFormula[] = [
+  {
+    id: "cbse",
+    university: "CBSE (10-point scale)",
+    formulaLabel: "CGPA × 9.5",
+    convert: (c) => Number((c * 9.5).toFixed(2)),
+  },
+  {
+    id: "vtu",
+    university: "VTU (Visvesvaraya Technological University, 2018/2021 scheme)",
+    formulaLabel: "(CGPA - 0.75) × 10",
+    convert: (c) => Number(Math.max(0, (c - 0.75) * 10).toFixed(2)),
+  },
+  {
+    id: "anna",
+    university: "Anna University (10-point scale)",
+    formulaLabel: "CGPA × 10",
+    convert: (c) => Number((c * 10).toFixed(2)),
+  },
+  {
+    id: "mumbai",
+    university: "University of Mumbai (10-point scale)",
+    formulaLabel: "7.1 × CGPA + 11",
+    convert: (c) => Number((7.1 * c + 11).toFixed(2)),
+  },
+];
+
+export function buildLearningRoadmap(missingSkills: string[]) {
+  return missingSkills.slice(0, 6).map((skill, idx) => ({
+    week: `Week ${idx + 1}`,
+    skill,
+    action: `Review official ${skill} documentation, build 1 small verifiable project module, and add unit tests.`,
+  }));
+}
+
+export function compareResumeAcrossJobs(
+  resume: ResumeData,
+  jobs: Array<{ label: string; jdText: string }>
+) {
+  return jobs
+    .filter((j) => j.jdText.trim().length > 15)
+    .map((j) => {
+      const report = analyzeResumeAts(resume, j.jdText);
+      return {
+        label: j.label || report.parsedJd?.jobTitle || "Target Role",
+        overallScore: report.overallScore,
+        jdMatchingScore: report.jdMatchingScore ?? 0,
+        jobEligibilityScore: report.jobEligibilityScore ?? 0,
+        matchedCount: report.matchedKeywords.length,
+        missingMandatory: report.requiredSkillsMissing,
+        missingPreferred: report.preferredSkillsMissing,
+      };
+    });
+}
+
+export function generateApplicationEmail(
+  resume: ResumeData,
+  company: string,
+  role: string
+): string {
+  const p = resume.personalInfo;
+  return `Subject: Application for ${role} — ${p.fullName || "Candidate"}
+
+Dear Hiring Team at ${company || "[Company]"},
+
+I am writing to apply for the ${role || "[Role]"} position. With my background in ${
+    resume.technicalSkills[0]?.items.slice(0, 4).join(", ") || "software engineering"
+  }, I am excited about the opportunity to contribute to your team.
+
+Please find my resume attached for your review. I would welcome the chance to discuss how my experience aligns with your needs.
+
+Best regards,
+${p.fullName || "[Your Name]"}
+${p.email || ""} ${p.phone ? `| ${p.phone}` : ""}`.trim();
+}
+
+export function generateFollowUpEmail(
+  resume: ResumeData,
+  company: string,
+  role: string,
+  interviewer = "Hiring Team"
+): string {
+  const p = resume.personalInfo;
+  return `Subject: Thank you — ${role} Interview at ${company}
+
+Dear ${interviewer},
+
+Thank you for taking the time to speak with me regarding the ${role || "[Role]"} role at ${company || "[Company]"}. I enjoyed learning more about the team's engineering priorities and sharing my background.
+
+Please let me know if I can provide any additional details as you finalize next steps.
+
+Best regards,
+${p.fullName || "[Your Name]"}`.trim();
+}
+
+export function generateProfessionalBio(resume: ResumeData, thirdPerson = false): string {
+  const p = resume.personalInfo;
+  const name = p.fullName || "The candidate";
+  const topSkills = resume.technicalSkills
+    .flatMap((c) => c.items)
+    .slice(0, 5)
+    .join(", ");
+  if (thirdPerson) {
+    return `${name} is a ${p.headline || "technology professional"} based in ${
+      p.location || "India/US"
+    }, specializing in ${topSkills || "modern software development"}. ${
+      resume.summary || resume.objective || ""
+    }`.trim();
+  }
+  return `I am ${p.fullName || "a software engineer"}, a ${
+    p.headline || "technology professional"
+  } focused on ${topSkills || "building reliable software"}. ${
+    resume.summary || resume.objective || ""
+  }`.trim();
+}
