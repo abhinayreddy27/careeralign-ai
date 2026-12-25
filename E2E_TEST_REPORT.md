@@ -1,12 +1,12 @@
 # E2E Test Report — CareerAlign AI V4
 
-## Local Verification Suite (`75dcb43`)
-- `npm.cmd run lint`: **PASS** (`eslint .`, `0` errors)
+## Local Verification Suite
+- `npm.cmd run lint`: **PASS** (`eslint .`, `0` errors, `0` warnings)
 - `npm.cmd run typecheck`: **PASS** (`tsc --noEmit`, `0` errors)
-- `npm.cmd test`: **PASS** (`9/9` test files, **`47/47` tests**)
-  - Includes [final-quality-gate.test.ts](file:///c:/Users/abhinayreddy/Desktop/personal/tests/unit/final-quality-gate.test.ts) (`8` tests covering 6 synthetic candidate personas, backlog/CGPA cutoffs, ambiguous JDs, zero-fabrication tailoring, `parseAndValidateAiJson` malformed/non-JSON/schema failure + `429`/`504` classification, `redactPii`, and backup schema integrity).
+- `npm.cmd test`: **PASS** (`9/9` test files, **`49/49` tests**)
+  - Includes [final-quality-gate.test.ts](file:///c:/Users/abhinayreddy/Desktop/personal/tests/unit/final-quality-gate.test.ts) (`10` tests covering 6 synthetic candidate personas, backlog/CGPA cutoffs, ambiguous JDs, unified `REST`/`RESTful` + section-evidence parity across ATS/Readiness/Smart Apply, zero-fabrication tailoring, `parseAndValidateAiJson` malformed/non-JSON/schema failure + `429`/`504` classification, `redactPii`, and backup schema integrity).
 - `npm.cmd run build`: **PASS** (`next build --webpack`, `50` App Router pages & APIs including `/api/feedback` compiled cleanly)
-- `npx.cmd playwright test --retries=0`: **PASS** (`8/8` tests passed across `chromium` desktop and `mobile-chrome` in `22.1s`, including `/help` privacy-preserving feedback PII redaction flow)
+- `npx.cmd playwright test --retries=0`: **PASS** (`8/8` tests passed across `chromium` desktop and `mobile-chrome` in `23.3s`, including `/help` privacy-preserving feedback PII redaction flow and Smart Apply `REST` parity assertion)
 
 ## Live Brave Production Audit (`https://careeralign-ai-ten.vercel.app/`, commit `75dcb43`)
 Executed using Playwright with the local Brave binary (`C:\Users\abhinayreddy\AppData\Local\BraveSoftware\Brave-Browser\Application\brave.exe`):

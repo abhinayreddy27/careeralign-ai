@@ -71,6 +71,12 @@ const SKILL_ABBREVIATIONS: Record<string, string> = {
   psql: "PostgreSQL",
   nodejs: "Node.js",
   nextjs: "Next.js",
+  restful: "REST",
+  "rest api": "REST",
+  "rest apis": "REST",
+  "restful api": "REST",
+  "restful apis": "REST",
+  tailwindcss: "Tailwind CSS",
 };
 
 const CANONICAL_KEYWORD_MAP: Record<string, string> = Object.fromEntries([

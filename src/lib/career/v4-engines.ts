@@ -1,4 +1,8 @@
-import { containsToken, type AtsAnalysisReport } from "@/lib/ats/engine";
+import { type AtsAnalysisReport } from "@/lib/ats/engine";
+import {
+  evaluateSkillsWithEvidence,
+  type SkillEvidenceMatch,
+} from "@/lib/ats/skill-matcher";
 import type { ParsedJobDescription } from "@/lib/ats/jd-parser";
 import { generatePlainText } from "@/lib/export/text-exporters";
 import type { MasterProfile } from "@/lib/schema/master-profile";
@@ -26,6 +30,7 @@ export interface ApplicationReadinessReport {
   unmetCount: number;
   missingInfoCount: number;
   unclearCount: number;
+  skillEvidence?: SkillEvidenceMatch[];
   disclaimer: string;
 }
 
@@ -60,7 +65,6 @@ export function evaluateApplicationReadiness(
   rawJd: string,
   masterProfile?: MasterProfile | null
 ): ApplicationReadinessReport {
-  const plainLower = generatePlainText(resume).toLowerCase();
   const jdLower = rawJd.toLowerCase();
   const checks: ReadinessCheckItem[] = [];
 
@@ -274,7 +278,12 @@ export function evaluateApplicationReadiness(
     }
   }
 
-  // 6. Mandatory skills
+  // 6. Mandatory skills (unified with ATS synonym + verified evidence matching)
+  const skillSummary = evaluateSkillsWithEvidence(
+    resume,
+    parsedJd.requiredTechnicalSkills,
+    parsedJd.preferredTechnicalSkills
+  );
   if (parsedJd.requiredTechnicalSkills.length === 0) {
     checks.push({
       id: "mandatory_skills",
@@ -284,15 +293,22 @@ export function evaluateApplicationReadiness(
       recommendation: "Ensure your key domain competencies are clearly listed.",
     });
   } else {
-    const missingReq = parsedJd.requiredTechnicalSkills.filter(
-      (s) => !containsToken(plainLower, s.toLowerCase())
-    );
+    const missingReq = skillSummary.missingRequired;
+    const matchedSummaryText = skillSummary.matchedRequired
+      .slice(0, 6)
+      .map((m) =>
+        m.evidenceSources.length > 0
+          ? `${m.skill} (${m.evidenceSources[0]})`
+          : m.skill
+      )
+      .join(", ");
+
     if (missingReq.length === 0) {
       checks.push({
         id: "mandatory_skills",
         label: "Mandatory Skills",
         status: "met",
-        evidence: `All ${parsedJd.requiredTechnicalSkills.length} detected mandatory skills appear in your resume.`,
+        evidence: `All ${parsedJd.requiredTechnicalSkills.length} detected mandatory skills verified (${matchedSummaryText}).`,
         recommendation: "Back each listed skill with concrete bullet evidence.",
       });
     } else if (missingReq.length <= Math.ceil(parsedJd.requiredTechnicalSkills.length * 0.4)) {
@@ -300,7 +316,9 @@ export function evaluateApplicationReadiness(
         id: "mandatory_skills",
         label: "Mandatory Skills",
         status: "missing_info",
-        evidence: `Missing ${missingReq.length} mandatory skill(s): ${missingReq.join(", ")}.`,
+        evidence: `Missing ${missingReq.length} mandatory skill(s): ${missingReq.join(", ")}.${
+          matchedSummaryText ? ` Verified: ${matchedSummaryText}.` : ""
+        }`,
         recommendation: "Add missing skills ONLY if you actually possess them; otherwise log as a skill gap.",
       });
     } else {
@@ -308,7 +326,9 @@ export function evaluateApplicationReadiness(
         id: "mandatory_skills",
         label: "Mandatory Skills",
         status: "unmet",
-        evidence: `Missing ${missingReq.length}/${parsedJd.requiredTechnicalSkills.length} mandatory skills: ${missingReq.join(", ")}.`,
+        evidence: `Missing ${missingReq.length}/${parsedJd.requiredTechnicalSkills.length} mandatory skills: ${missingReq.join(", ")}.${
+          matchedSummaryText ? ` Verified: ${matchedSummaryText}.` : ""
+        }`,
         recommendation: "Evaluate whether to upskill before applying or focus on closer-fit roles.",
       });
     }
@@ -401,6 +421,7 @@ export function evaluateApplicationReadiness(
     unmetCount,
     missingInfoCount,
     unclearCount,
+    skillEvidence: skillSummary.allEvidence,
     disclaimer:
       "Candidate-side readiness check based solely on provided resume/profile facts vs stated JD text. Never a hiring decision.",
   };

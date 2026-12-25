@@ -1,7 +1,8 @@
 # Changelog — CareerAlign AI
 
-## V4 Final Quality Gate (`75dcb43`)
+## V4 Final Quality Gate (`c9618db` + Unified Skill Matcher)
 ### Fixed
+- **Unified Skill Matching (`src/lib/ats/skill-matcher.ts`)**: Created a single canonical evidence-based matcher (`evaluateSkillsWithEvidence`, `matchSkillWithEvidence`, `termMatchesWithSynonyms`) shared across `analyzeResumeAts`, `evaluateApplicationReadiness`, `jd-parser.ts`, `generateTruthfulSummaryForTarget`, and `Smart Apply Studio`, eliminating the inconsistency where `REST` matched in ATS via `RESTful` work-experience evidence while appearing missing in Application Readiness Checker. Added verified source attribution across Skills, Work Experience, Internships, and Projects.
 - **AI Provider & Route Alignment**: Extracted `parseAndValidateAiJson` and `classifyProviderError` (`429` quota, `504` timeout, `502` malformed/non-JSON/schema-invalid) in `src/lib/ai/provider.ts`; aligned `/api/ai/optimize` (`jd_tailor` & `tailor_jd`), `smart-apply/page.tsx`, and `/api/ai/career` (`coding` & `sql` interview focus modes).
 - **Cloud Sync & Account Scoping**: Wired `upsertResumeToCloud` on AI Optimizer accept/undo; scoped local `profile` and `feedback` keys per account in `workspace-store.ts` and `profile/page.tsx`.
 - **JD CGPA Cutoff Parsing**: Added prefix CGPA/GPA extraction (`Minimum 7.5 CGPA`) in `src/lib/ats/jd-parser.ts` so readiness checks accurately flag unmet thresholds.

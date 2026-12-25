@@ -383,10 +383,16 @@ function SmartApplyContent() {
       }
 
       if (nextChanges.length === 0) {
+        const verifiedMatchedSkills = Array.from(
+          new Set([
+            ...(initialAts.skillEvidence?.filter((e) => e.matched).map((e) => e.skill) ?? []),
+            ...initialAts.matchedKeywords,
+          ])
+        );
         const synthesized = generateTruthfulSummaryForTarget(
           workingData,
           parsedJd.jobTitle,
-          initialAts.matchedKeywords
+          verifiedMatchedSkills
         );
         const currentSummary = workingData.summary.trim();
         if (synthesized && synthesized !== currentSummary) {
@@ -447,6 +453,47 @@ function SmartApplyContent() {
     }
   };
 
+  const syncTailoredReports = async (
+    nextResume: ResumeData,
+    performedChanges: string[]
+  ) => {
+    const updatedAts = await runAtsCheck(nextResume, selectedTemplateId);
+    setAfterReport(updatedAts);
+    const writing = evaluateWritingQuality(nextResume);
+    setWritingReport(writing);
+    const updatedReadiness = updatedAts.parsedJd
+      ? evaluateApplicationReadiness(nextResume, updatedAts.parsedJd, jdText, getMasterProfile())
+      : readinessReport;
+    if (updatedReadiness) setReadinessReport(updatedReadiness);
+    if (updatedReadiness && beforeReport) {
+      const recruiter = generateRecruiterReview(
+        nextResume,
+        updatedAts.parsedJd,
+        updatedReadiness,
+        writing
+      );
+      setRecruiterReview(recruiter);
+      const final = buildFinalApplicationReport({
+        parsedJd: updatedAts.parsedJd,
+        readiness: updatedReadiness,
+        writing,
+        beforeReport,
+        afterReport: updatedAts,
+        changesPerformed: performedChanges,
+      });
+      setFinalReport(final);
+      setKit(
+        buildKitDocs({
+          data: nextResume,
+          tplId: selectedTemplateId,
+          report: updatedAts,
+          recruiter,
+          final,
+        })
+      );
+    }
+  };
+
   const handleDecision = async (changeId: string, decision: "accepted" | "rejected") => {
     const item = changes.find((c) => c.id === changeId);
     if (!item || item.status === decision) return;
@@ -460,37 +507,10 @@ function SmartApplyContent() {
       };
       setTailoredData(nextResume);
       try {
-        const updatedAts = await runAtsCheck(nextResume, selectedTemplateId);
-        setAfterReport(updatedAts);
-        const writing = evaluateWritingQuality(nextResume);
-        setWritingReport(writing);
-        if (readinessReport && beforeReport) {
-          const recruiter = generateRecruiterReview(
-            nextResume,
-            updatedAts.parsedJd,
-            readinessReport,
-            writing
-          );
-          setRecruiterReview(recruiter);
-          const final = buildFinalApplicationReport({
-            parsedJd: updatedAts.parsedJd,
-            readiness: readinessReport,
-            writing,
-            beforeReport,
-            afterReport: updatedAts,
-            changesPerformed: [...grammarFixesApplied, `Accepted ${item.section} update`],
-          });
-          setFinalReport(final);
-          setKit(
-            buildKitDocs({
-              data: nextResume,
-              tplId: selectedTemplateId,
-              report: updatedAts,
-              recruiter,
-              final,
-            })
-          );
-        }
+        await syncTailoredReports(nextResume, [
+          ...grammarFixesApplied,
+          `Accepted ${item.section} update`,
+        ]);
       } catch {
         // Keep UI responsive
       }
@@ -506,8 +526,7 @@ function SmartApplyContent() {
     setTailoredData(prev);
     setChanges((c) => c.map((x) => ({ ...x, status: "pending" })));
     try {
-      const updatedAts = await runAtsCheck(prev, selectedTemplateId);
-      setAfterReport(updatedAts);
+      await syncTailoredReports(prev, grammarFixesApplied);
     } catch {
       // ignore
     }
@@ -873,11 +892,29 @@ function SmartApplyContent() {
               <div className="rounded border border-[var(--border)] p-3 space-y-1.5">
                 <div className="font-semibold">Matched &amp; Missing Skills</div>
                 <div className="flex flex-wrap gap-1">
-                  {afterReport.matchedKeywords.slice(0, 8).map((kw) => (
-                    <Badge key={kw} variant="success">
-                      {kw}
-                    </Badge>
-                  ))}
+                  {afterReport.skillEvidence && afterReport.skillEvidence.length > 0
+                    ? afterReport.skillEvidence
+                        .filter((e) => e.matched)
+                        .slice(0, 8)
+                        .map((e) => (
+                          <Badge
+                            key={e.skill}
+                            variant="success"
+                            title={
+                              e.evidenceSources.length > 0
+                                ? `Verified in ${e.evidenceSources.join(", ")}`
+                                : undefined
+                            }
+                          >
+                            {e.skill}
+                            {e.evidenceSources[0] ? ` (${e.evidenceSources[0]})` : ""}
+                          </Badge>
+                        ))
+                    : afterReport.matchedKeywords.slice(0, 8).map((kw) => (
+                        <Badge key={kw} variant="success">
+                          {kw}
+                        </Badge>
+                      ))}
                   {afterReport.requiredSkillsMissing.slice(0, 6).map((s) => (
                     <Badge key={s} variant="warning">
                       Missing: {s}

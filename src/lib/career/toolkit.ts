@@ -1,5 +1,6 @@
 import { ResumeData } from "@/lib/schema/resume";
 import { analyzeResumeAts } from "@/lib/ats/engine";
+import { evaluateSkillsWithEvidence } from "@/lib/ats/skill-matcher";
 
 export interface CgpaFormula {
   id: string;
@@ -185,9 +186,13 @@ export function generateTruthfulSummaryForTarget(
   const candidateSkills = Array.from(
     new Set(resume.technicalSkills.flatMap((cat) => cat.items).map((s) => s.trim()).filter(Boolean))
   );
-  const candidateSkillSet = new Set(candidateSkills.map((s) => s.toLowerCase()));
-  const verifiedMatched = matchedSkills.filter((s) => candidateSkillSet.has(s.toLowerCase()));
-  const highlightedSkills = (verifiedMatched.length > 0 ? verifiedMatched : candidateSkills).slice(0, 5);
+  const verifiedMatched =
+    matchedSkills.length > 0
+      ? evaluateSkillsWithEvidence(resume, matchedSkills).matchedRequired.map((m) => m.skill)
+      : [];
+  const highlightedSkills = Array.from(
+    new Set(verifiedMatched.length > 0 ? verifiedMatched : candidateSkills)
+  ).slice(0, 5);
 
   const primaryExp = resume.experience[0] || resume.internships[0];
   const primaryProject = resume.personalProjects[0] || resume.academicProjects[0];

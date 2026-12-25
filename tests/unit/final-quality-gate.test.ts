@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { analyzeResumeAts } from "@/lib/ats/engine";
 import { parseJobDescription } from "@/lib/ats/jd-parser";
+import { evaluateSkillsWithEvidence } from "@/lib/ats/skill-matcher";
 import { applyAiSuggestion } from "@/lib/ai/apply-suggestion";
 import { OptimizationResponseSchema } from "@/lib/ai/gemini";
 import { classifyProviderError, parseAndValidateAiJson } from "@/lib/ai/provider";
@@ -347,5 +348,114 @@ describe("Final Quality Gate — AI Resilience, Privacy Redaction & Backup Schem
     const roundTrip = ResumeDataSchema.parse(JSON.parse(JSON.stringify(SAMPLE_EXPERIENCED_RESUME)));
     expect(roundTrip.personalInfo.fullName).toBe(SAMPLE_EXPERIENCED_RESUME.personalInfo.fullName);
     expect(roundTrip.experience).toHaveLength(SAMPLE_EXPERIENCED_RESUME.experience.length);
+  });
+});
+
+describe("Unified Skill Matching Parity (ATS Engine, Readiness Checker & Smart Apply)", () => {
+  it("matches REST consistently via RESTful work-experience evidence in both ATS and Readiness Checker", () => {
+    const jdWithRest = `
+Company: CloudScale Corp
+Job Title: Senior Backend Engineer
+Required Skills: REST, TypeScript, PostgreSQL, Docker
+Preferred Skills: Kubernetes
+`;
+    const parsedJd = parseJobDescription(jdWithRest);
+    expect(parsedJd.requiredTechnicalSkills).toContain("REST");
+
+    const ats = analyzeResumeAts(SAMPLE_EXPERIENCED_RESUME, jdWithRest);
+    const readiness = evaluateApplicationReadiness(
+      SAMPLE_EXPERIENCED_RESUME,
+      parsedJd,
+      jdWithRest
+    );
+
+    expect(ats.requiredSkillsMissing).not.toContain("REST");
+    expect(ats.requiredSkillsMissing).toEqual([]);
+
+    const mandatoryCheck = readiness.checks.find((c) => c.id === "mandatory_skills");
+    expect(mandatoryCheck?.status).toBe("met");
+    expect(mandatoryCheck?.evidence).toContain("REST");
+    expect(mandatoryCheck?.evidence).toContain("FinPulse Technologies");
+
+    const restEvidence = ats.skillEvidence?.find((e) => e.skill === "REST");
+    expect(restEvidence?.matched).toBe(true);
+    expect(restEvidence?.matchedVariants).toContain("restful");
+    expect(restEvidence?.evidenceSources.some((s) => s.includes("FinPulse Technologies"))).toBe(
+      true
+    );
+  });
+
+  it("attributes evidence from skills, work experience, and projects consistently across all personas", () => {
+    const customCandidate = ResumeDataSchema.parse({
+      personalInfo: {
+        fullName: "Kiran Verma",
+        email: "kiran@example.com",
+        phone: "+91 98100 11223",
+        location: "Hyderabad, India",
+      },
+      summary: "Backend builder focused on API design.",
+      technicalSkills: [{ id: "sk-1", category: "Core", items: ["TS"] }],
+      experience: [
+        {
+          id: "exp-1",
+          company: "NovaPay",
+          role: "Backend Engineer",
+          startDate: "2023-01",
+          endDate: "2025-01",
+          bullets: ["Designed resilient RESTful APIs and automated K8s rollouts."],
+        },
+      ],
+      personalProjects: [
+        {
+          id: "proj-1",
+          title: "LedgerDB",
+          techStack: ["Postgres", "Docker"],
+          bullets: ["Built schema migrations and local containerized dev workflow."],
+        },
+      ],
+    });
+
+    const jd = `
+Required Skills: TypeScript, REST, Kubernetes, PostgreSQL, Docker, Terraform
+`;
+    const parsedJd = parseJobDescription(jd);
+    const ats = analyzeResumeAts(customCandidate, jd);
+    const readiness = evaluateApplicationReadiness(customCandidate, parsedJd, jd);
+    const direct = evaluateSkillsWithEvidence(
+      customCandidate,
+      parsedJd.requiredTechnicalSkills,
+      parsedJd.preferredTechnicalSkills
+    );
+
+    // Every matched required skill agrees across all three checks
+    expect(ats.requiredSkillsMissing).toEqual(["Terraform"]);
+    expect(direct.missingRequired).toEqual(ats.requiredSkillsMissing);
+
+    const mandatoryCheck = readiness.checks.find((c) => c.id === "mandatory_skills");
+    expect(mandatoryCheck?.status).toBe("missing_info");
+    expect(mandatoryCheck?.evidence).toContain("Missing 1 mandatory skill(s): Terraform.");
+
+    // Verified section attribution works across Skills, Experience, and Projects
+    expect(direct.matchedRequired.find((m) => m.skill === "TypeScript")?.evidenceSources[0]).toMatch(
+      /Skills/
+    );
+    expect(direct.matchedRequired.find((m) => m.skill === "REST")?.evidenceSources[0]).toMatch(
+      /Experience \(NovaPay\)/
+    );
+    expect(direct.matchedRequired.find((m) => m.skill === "Kubernetes")?.evidenceSources[0]).toMatch(
+      /Experience \(NovaPay\)/
+    );
+    expect(direct.matchedRequired.find((m) => m.skill === "PostgreSQL")?.evidenceSources[0]).toMatch(
+      /Project \(LedgerDB\)/
+    );
+
+    // Summary generation stays strictly factual (includes REST from experience, excludes absent Terraform)
+    const generatedSummary = generateTruthfulSummaryForTarget(
+      customCandidate,
+      "Backend Engineer",
+      direct.matchedRequired.map((m) => m.skill)
+    );
+    expect(generatedSummary).not.toMatch(/Terraform/i);
+    expect(generatedSummary).toMatch(/REST|TypeScript|Kubernetes|PostgreSQL/i);
   });
 });

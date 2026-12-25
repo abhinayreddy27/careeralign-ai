@@ -171,9 +171,10 @@ test.describe("CareerAlign AI End-to-End Audit", () => {
     await expect(page.getByRole("heading", { name: "Smart Apply Studio" })).toBeVisible();
     await page
       .locator("textarea")
-      .fill("Job Title: Senior Backend Engineer\nCompany: Acme Systems\nRequired: TypeScript, PostgreSQL, Docker");
+      .fill("Job Title: Senior Backend Engineer\nCompany: Acme Systems\nRequired: REST, TypeScript, PostgreSQL, Docker");
     await page.getByRole("button", { name: /Analyze JD, Tailor Truthfully/i }).click();
     await expect(page.getByText("Application Readiness Checker")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Missing: REST/i)).toHaveCount(0);
     await expect(page.getByText(/Final Application Readiness/i)).toBeVisible();
     await expect(page.getByText(/Candidate-Side Recruiter Review/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /Download Complete Kit ZIP/i })).toBeVisible();

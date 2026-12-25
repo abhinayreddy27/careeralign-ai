@@ -2,6 +2,21 @@ import { z } from "zod";
 import { calculateResumeCompleteness, ResumeData } from "@/lib/schema/resume";
 import { generatePlainText } from "@/lib/export/text-exporters";
 import { ParsedJobDescription, parseJobDescription } from "./jd-parser";
+import {
+  containsToken,
+  evaluateSkillsWithEvidence,
+  SYNONYM_MAP,
+  termMatchesWithSynonyms,
+  type SkillEvidenceMatch,
+} from "./skill-matcher";
+
+export {
+  containsToken,
+  evaluateSkillsWithEvidence,
+  SYNONYM_MAP,
+  termMatchesWithSynonyms,
+  type SkillEvidenceMatch,
+};
 
 export const AtsWeightsSchema = z.object({
   keywords: z.number().min(0).max(100).default(30),
@@ -12,43 +27,6 @@ export const AtsWeightsSchema = z.object({
 });
 
 export type AtsWeights = z.infer<typeof AtsWeightsSchema>;
-
-const SYNONYM_MAP: Record<string, string[]> = {
-  kubernetes: ["k8s"],
-  typescript: ["ts"],
-  javascript: ["js", "ecmascript"],
-  postgresql: ["postgres", "psql"],
-  "node.js": ["nodejs", "node"],
-  "next.js": ["nextjs"],
-  "machine learning": ["ml"],
-  "artificial intelligence": ["ai"],
-  "amazon web services": ["aws"],
-  "google cloud": ["gcp"],
-  "ci/cd": ["continuous integration", "continuous delivery"],
-  rest: ["restful"],
-};
-
-function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-export function containsToken(haystackLower: string, term: string): boolean {
-  const lower = term.trim().toLowerCase();
-  if (!lower) return false;
-  const pattern = new RegExp(`(?:^|[^a-z0-9_+#.])${escapeRegex(lower)}(?:$|[^a-z0-9_+#.])`, "i");
-  return pattern.test(haystackLower);
-}
-
-function termMatchesWithSynonyms(haystackLower: string, term: string): boolean {
-  const lower = term.toLowerCase();
-  if (containsToken(haystackLower, lower)) return true;
-  const syns = SYNONYM_MAP[lower] || [];
-  if (syns.some((s) => containsToken(haystackLower, s))) return true;
-  for (const [canonical, aliases] of Object.entries(SYNONYM_MAP)) {
-    if (aliases.includes(lower) && containsToken(haystackLower, canonical)) return true;
-  }
-  return false;
-}
 
 function normalizeWeights(raw: AtsWeights): AtsWeights {
   const sum = raw.keywords + raw.skills + raw.experience + raw.formatting + raw.completeness;
@@ -143,6 +121,7 @@ export interface AtsAnalysisReport {
   missingKeywords: string[];
   requiredSkillsMissing: string[];
   preferredSkillsMissing: string[];
+  skillEvidence?: SkillEvidenceMatch[];
   formattingProblems: string[];
   dateConsistencyWarnings: string[];
   resumeLengthAssessment: string;
@@ -349,6 +328,7 @@ export function analyzeResumeAts(
   let missingKeywords: string[] = [];
   let requiredSkillsMissing: string[] = [];
   let preferredSkillsMissing: string[] = [];
+  let skillEvidence: SkillEvidenceMatch[] = [];
   let keywordScore = Math.round(weights.keywords * 0.65);
   let skillsScore = Math.round(weights.skills * 0.65);
   let jdMatchingScore: number | null = null;
@@ -369,12 +349,15 @@ export function analyzeResumeAts(
       allJdKeywords.length > 0 ? matchedKeywords.length / allJdKeywords.length : 0.7;
     keywordScore = Math.round(kwRatio * weights.keywords);
 
-    requiredSkillsMissing = parsedJd.requiredTechnicalSkills.filter(
-      (s) => !termMatchesWithSynonyms(resumeLower, s)
+    const skillSummary = evaluateSkillsWithEvidence(
+      resume,
+      parsedJd.requiredTechnicalSkills,
+      parsedJd.preferredTechnicalSkills,
+      resumeLower
     );
-    preferredSkillsMissing = parsedJd.preferredTechnicalSkills.filter(
-      (s) => !termMatchesWithSynonyms(resumeLower, s)
-    );
+    requiredSkillsMissing = skillSummary.missingRequired;
+    preferredSkillsMissing = skillSummary.missingPreferred;
+    skillEvidence = skillSummary.allEvidence;
 
     const totalReq = parsedJd.requiredTechnicalSkills.length;
     const reqMatched = totalReq - requiredSkillsMissing.length;
@@ -568,6 +551,7 @@ export function analyzeResumeAts(
     missingKeywords,
     requiredSkillsMissing,
     preferredSkillsMissing,
+    skillEvidence,
     formattingProblems,
     dateConsistencyWarnings,
     resumeLengthAssessment,
