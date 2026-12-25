@@ -20,7 +20,7 @@ RUN useradd -m -u 1001 compiler
 USER compiler
 ENV HOME=/home/compiler
 
-# Pre-warm Tectonic format and package cache as the non-root compiler user
+# Pre-warm Tectonic format, font sizes/styles, and package cache as the non-root compiler user
 RUN mkdir -p /tmp/prewarm && printf '%s\n' \
   '\documentclass[letterpaper,10pt]{article}' \
   '\usepackage{latexsym}' \
@@ -36,21 +36,45 @@ RUN mkdir -p /tmp/prewarm && printf '%s\n' \
   '\usepackage[scaled]{helvet}' \
   '\usepackage{amsmath,amsfonts,amssymb,graphicx,url}' \
   '\definecolor{accent}{RGB}{30,58,138}' \
-  '\titleformat{\section}{\scshape\raggedright\large\color{accent}}{}{0em}{}[\color{accent}\titlerule]' \
+  '\titleformat{\section}{\vspace{-4pt}\scshape\raggedright\large\color{accent}}{}{0em}{}[\color{accent}\titlerule]' \
   '\begin{document}' \
-  '\textbf{\Huge \scshape Test} \textit{Sub} \textsf{Sans} \href{https://example.com}{Link}' \
+  '\newcommand{\sample}{Aa0\textbar\textbullet}' \
+  '{\tiny \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textsf{\sample} \texttt{\sample}}' \
+  '{\scriptsize \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textsf{\sample} \texttt{\sample}}' \
+  '{\footnotesize \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textsf{\sample} \texttt{\sample}}' \
+  '{\small \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textbf{\textit{\sample}} \textbf{\textsc{\sample}} \textsf{\sample} \texttt{\sample}}' \
+  '{\normalsize \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textbf{\textit{\sample}} \textbf{\textsc{\sample}} \textsf{\sample} \texttt{\sample}}' \
+  '{\large \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textbf{\textit{\sample}} \textbf{\textsc{\sample}} \textsf{\sample} \texttt{\sample}}' \
+  '{\Large \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textsf{\sample}}' \
+  '{\LARGE \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textsf{\sample}}' \
+  '{\huge \sample \textbf{\sample} \textit{\sample} \textsc{\sample} \textsf{\sample}}' \
+  '{\Huge \sample \textbf{\sample} \textit{\sample} \textbf{\textsc{\sample}} \textsf{\sample}}' \
   '\section{Experience}' \
-  '\begin{itemize}\item Hello\end{itemize}' \
+  '\small CloudScale $|$ \href{https://example.com}{Link}' \
+  '\begin{itemize}\item Hello $\bullet$ $O(n)$\end{itemize}' \
   '\begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}A & B\end{tabular*}' \
   '\end{document}' > /tmp/prewarm/main.tex \
   && tectonic -X compile /tmp/prewarm/main.tex --outdir /tmp/prewarm --untrusted \
   && printf '%s\n' \
   '\documentclass[a4paper,11pt]{article}' \
+  '\usepackage{latexsym,titlesec,xcolor,enumitem,fancyhdr,tabularx}' \
+  '\usepackage[hidelinks]{hyperref}' \
+  '\usepackage[english]{babel}' \
   '\usepackage[margin=15mm]{geometry}' \
   '\usepackage[scaled]{helvet}' \
   '\renewcommand{\familydefault}{\sfdefault}' \
-  '\begin{document}A4 Sans Prewarm\end{document}' > /tmp/prewarm/a4.tex \
+  '\begin{document}' \
+  '{\small A {\textbf{B}} {\textit{C}}} {\normalsize D \textbf{E} \textit{F}} {\large G} {\Huge \textbf{H}}' \
+  '\end{document}' > /tmp/prewarm/a4.tex \
   && tectonic -X compile /tmp/prewarm/a4.tex --outdir /tmp/prewarm --untrusted \
+  && printf '%s\n' \
+  '\documentclass[letterpaper,12pt]{article}' \
+  '\usepackage[margin=14mm]{geometry}' \
+  '\begin{document}' \
+  '{\small A} {\normalsize B} {\large C} {\Huge D}' \
+  '\end{document}' > /tmp/prewarm/p12.tex \
+  && tectonic -X compile /tmp/prewarm/p12.tex --outdir /tmp/prewarm --untrusted \
+  && tectonic -X compile /tmp/prewarm/main.tex --outdir /tmp/prewarm --untrusted -C \
   && tectonic -X compile /tmp/prewarm/a4.tex --outdir /tmp/prewarm --untrusted -C \
   && rm -rf /tmp/prewarm
 
