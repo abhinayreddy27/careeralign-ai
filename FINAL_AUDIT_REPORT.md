@@ -1,26 +1,25 @@
-# Final Audit Report — CareerAlign AI (Second Audit Remediation)
+# Final Audit Report — CareerAlign AI
 
-## Remediation Summary
-1. **Complete Supabase Integration & Pure UUIDs**:
-   - Wired `src/lib/store/supabase-sync.ts` into `builder`, `saved-resumes`, `version-history`, `master-profile`, `job-tracker`, `cover-letter`, `interview-prep`, `ats-checker`, `latex-studio`, and `WorkspaceProvider`.
-   - Replaced all prefixed IDs (`res-`, `ver-`, `app-`, `cl-`, `int-`, `ats-`) with pure RFC 4122 UUIDs (`crypto.randomUUID()`).
-   - Handled all Supabase errors explicitly (`CloudResult<T>`) and prevented success notifications when cloud operations fail.
-2. **Administrator Role Protection (`supabase/migrations/002_rbac_and_soft_delete.sql`)**:
-   - Added `prevent_profile_privilege_escalation()` `BEFORE UPDATE` trigger on `public.profiles` blocking non-`service_role` updates to `role` or `tier`.
-   - Added `deleted_at` soft-delete column on `public.resumes` and `public.master_profiles` table with RLS.
-3. **Protected Sensitive API Endpoints**:
-   - Enforced `getAuthContext()`, per-user rate limits, and payload limits on `/api/ai/optimize`, `/api/ai/career`, `/api/ats/analyze`, `/api/latex/compile`, `/api/import`, and `/api/export`.
-4. **Centralized Account Initialization & Switching (`src/components/providers/workspace-provider.tsx`)**:
-   - Resolves `supabase.auth.getUser()` before rendering workspace pages, listens to `onAuthStateChange`, resets/reloads state on account switch, and scopes `storage` event listeners via `getScopedStorageKey("resumes")`.
-5. **Strengthened Structural Export Validation (`tests/unit/corrective-audit.test.ts`)**:
-   - Verified actual DOCX XML (`word/document.xml`) alignment (`center`/`left`), accent colors, `w:ascii` font preferences, and section casing across all 18 templates, plus embedded `DejaVu` Unicode fonts, `/Subtype /Link` URI annotations, `₹`/`€`/accented Unicode glyphs, and long unbroken text in PDFs.
+## Latest UI/UX, Staging & SEO Update Summary
+1. **Professional 18-Template Gallery & Homepage Previews**:
+   - Added `recommendedRole`, `pageFormat`, and `supportedFormats` metadata for all 18 templates in [registry.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/templates/registry.ts).
+   - Upgraded [templates/page.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/templates/page.tsx) with scaled real `<ResumePreview>` thumbnails, `Preview` / `Use Template` actions, and a fullscreen preview modal (`A4` / `US Letter` toggle, `Escape` close).
+   - Updated [page.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/page.tsx) to reference `18 ATS-friendly templates`, add the 3-step workflow (`Enter Details → Match Job Description → Export Resume`), show featured real template previews, explain the 100-point ATS estimator, and label the hero demo badge as `Sample ATS Est: 92/100 (Demo)`.
+2. **Mobile Responsive Navigation**:
+   - Created [public-navbar.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/components/layout/public-navbar.tsx) with a responsive hamburger menu (`Home`, `Templates`, `Resume Builder`, `ATS Checker`, `LaTeX Studio`, `Help`, `Sign In`), keyboard `Escape` dismissal, and light/dark theme toggle.
+3. **Free Non-Commercial Staging Mode & Privacy/Terms**:
+   - Added `NEXT_PUBLIC_BILLING_ENABLED` (default `"false"`) in [env.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/env.ts) to hide ₹499 Pro pricing/badges on `/pricing` and `/templates` while preserving the underlying billing architecture.
+   - Updated [privacy/page.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/privacy/page.tsx) and [terms/page.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/terms/page.tsx) with accurate disclosures for local storage, Supabase RLS, external AI synthetic-data staging policy, retention/deletion, cookies, and infrastructure providers (Vercel, Supabase, Render, Google/OpenAI).
+4. **SEO & Branding**:
+   - Added [icon.svg](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/icon.svg), [sitemap.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/sitemap.ts), and [robots.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/robots.ts), and updated Open Graph/canonical metadata in [layout.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/app/layout.tsx).
 
-## Observed Final Verification Results
+## Observed Verification Results (Latest Run)
 - `npm.cmd run lint`: **0 errors, 0 warnings**
 - `npm.cmd run typecheck`: **0 errors**
 - `npm.cmd test`: **6/6 files, 26/26 tests passed**
-- `npm.cmd run build`: **42/42 routes compiled** (`--webpack`)
-- `npx.cmd playwright test --retries=0`: **6/6 tests passed (14.8s)** across `chromium` and `mobile-chrome`
+- `npm.cmd run build`: **45/45 routes compiled** (`--webpack`)
+- `npx.cmd playwright test --retries=0`: **8/8 tests passed** (`4` desktop `chromium` + `4` `mobile-chrome`, including zero horizontal overflow across `360px`, `390px`, `768px`, `1024px`, `1440px`, `1920px`)
+- Live Vercel deployment (`https://careeralign-ai-ten.vercel.app/`): `/`, `/templates`, `/pricing`, `/privacy`, `/terms`, `/sitemap.xml`, `/robots.txt`, `/icon.svg`, and `/api/health` all returned **HTTP 200** with updated content verified.
 
-## External Integration Tests Still Pending Infrastructure
-- Live two-account Supabase RLS & cross-device cloud test, live Gemini/OpenAI API requests, and live Docker Tectonic compilation cannot be executed in this local sandbox without external credentials and a Docker daemon.
+## External Integration & Audit Items Still Pending Live Verification
+- Live two-account Supabase RLS & cross-device cloud test, live authenticated Gemini/OpenAI API requests, and full manual screen-reader / axe-core WCAG 2.2 AA audit were not executed in this session.
