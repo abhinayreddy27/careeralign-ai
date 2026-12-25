@@ -51,7 +51,8 @@ RUN mkdir -p /tmp/prewarm && printf '%s\n' \
   '{\Huge \sample \textbf{\sample} \textit{\sample} \textbf{\textsc{\sample}} \textsf{\sample}}' \
   '\section{Experience}' \
   '\small CloudScale $|$ \href{https://example.com}{Link}' \
-  '\begin{itemize}\item Hello $\bullet$ $O(n)$\end{itemize}' \
+  '\begin{itemize}\item Outer $\Box \Diamond$ \begin{itemize}\item Inner \begin{itemize}\item Deep\end{itemize}\end{itemize}\end{itemize}' \
+  '\begin{itemize}[leftmargin=0.15in, label={}]\item Outer2 \begin{itemize}\item Inner2\end{itemize}\end{itemize}' \
   '\begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}A & B\end{tabular*}' \
   '\end{document}' > /tmp/prewarm/main.tex \
   && tectonic -X compile /tmp/prewarm/main.tex --outdir /tmp/prewarm --untrusted \
@@ -65,6 +66,7 @@ RUN mkdir -p /tmp/prewarm && printf '%s\n' \
   '\renewcommand{\familydefault}{\sfdefault}' \
   '\begin{document}' \
   '{\small A {\textbf{B}} {\textit{C}}} {\normalsize D \textbf{E} \textit{F}} {\large G} {\Huge \textbf{H}}' \
+  '\begin{itemize}[leftmargin=0.15in, label={}]\item Outer $\Box$ \begin{itemize}\item Inner\end{itemize}\end{itemize}' \
   '\end{document}' > /tmp/prewarm/a4.tex \
   && tectonic -X compile /tmp/prewarm/a4.tex --outdir /tmp/prewarm --untrusted \
   && printf '%s\n' \
