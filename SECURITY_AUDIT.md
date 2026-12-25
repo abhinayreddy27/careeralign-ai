@@ -1,14 +1,12 @@
-# Security Audit — CareerAlign AI V3
+# Security Audit — CareerAlign AI V4
 
-## Controls Verified (PASS)
-- **Authentication & Authorization**: Protected routes in [middleware.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/middleware.ts) (`307` redirect to `/login`) and server-side `getAuthContext()` / `requireAdminContext()` in [guards.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/auth/guards.ts) across all API routes.
-- **Privilege Escalation Guard**: Trigger `trg_prevent_profile_privilege_escalation` prevents users from elevating `role` or `tier`.
-- **SSRF Protection (`/api/jd/fetch-url`)**: [sanitize.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/security/sanitize.ts) validates `http`/`https` schemes, strips bracketed IPv6 (`[::1]`), resolves DNS A/AAAA records, blocks loopback/RFC1918/CGNAT/link-local (`169.254.169.254` metadata)/IPv4-mapped IPv6 (`::ffff:127.0.0.1`), disables HTTP redirects, enforces 512 KB cap and 8s timeout. Verified in `tests/unit/security-and-v3.test.ts`.
-- **XSS Sanitization**: [html-sanitize.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/security/html-sanitize.ts) strips `<script>`, `<iframe>`, `<object>`, `<embed>`, `<svg>`, `<style>`, `on*=`, and `javascript:`/`data:text/html` links on Word Editor save and `/api/export`.
-- **LaTeX Compiler Isolation**: Non-root `compiler` user, blocked shell-escape/system paths (`\write18`, `\openout`, `\openin`), path traversal check, `-C` (`--only-cached`) runtime offline enforcement, 35s timeout, 10 MB output cap, `LATEX_COMPILER_API_KEY` header auth.
-- **Prompt Injection Defense & Uploads**: `sanitizeUntrustedText()` filters injection payloads; `/api/import` enforces 4 MB upload limit, 60 ZIP entry cap, 15 MB uncompressed cap, and path-traversal checks.
-- **Account Data Export & Deletion**: `GET /api/account/export` and `DELETE /api/account/delete` (`HTTP 200` verified live).
+## Verified Controls (PASS)
+- **Supabase RLS & Isolation**: `18/18` public tables protected by RLS policies + PostgREST role grants ([003_grants.sql](file:///c:/Users/abhinayreddy/Desktop/personal/supabase/migrations/003_grants.sql)) + privilege-escalation trigger (`002_rbac_and_soft_delete.sql`). Live two-account isolation verified on `https://careeralign-ai-ten.vercel.app/` (`02d051d`).
+- **SSRF & DNS Rebinding Protection (`/api/jd/fetch-url`)**: Blocks `localhost`, `.internal`, `.local`, private IPv4/IPv6 CIDR ranges (`[::1]`, `::ffff:127.0.0.1`, `169.254.169.254`), HTTP redirects, non-HTML/text MIME types, `> 512 KB` payloads, and `> 8s` requests.
+- **XSS & Prompt Injection**: [html-sanitize.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/security/html-sanitize.ts) strips executable tags/events/JS URLs on Word save & export; `sanitizeUntrustedText()` neutralizes embedded JD prompt-injection strings.
+- **Private Rejection Emails**: Pasted rejection emails are stored exclusively per user scope in browser `localStorage` and are never exposed publicly or in admin metrics.
+- **Account Data Export & Deletion**: Live `DELETE /api/account/delete` confirmed `HTTP 200` on both synthetic test accounts.
 
-## Remaining Advisories / Partial Items
-- **PARTIAL (`npm audit`)**: Transitive dev-only `vitest`/`tinypool` and `zod <4.6.6` (via `@google/genai`) remain pinned to compatible semver ranges without forcing breaking major upgrades.
-- **STAGING RESTRICTION**: Real-user personal resumes must not be sent to unpaid Gemini free-tier quotas; unpaid AI testing should remain limited to synthetic data.
+## Remaining Limitations & Free-Tier Privacy Constraints
+- **Unpaid AI Privacy**: Unpaid Gemini API tiers should only be used with synthetic/non-confidential data; deterministic fallbacks remain available across ATS, Smart Apply, Writing Quality, Readiness Checker, Rejection Intelligence, and Interview Prep when AI consent is off or quota is exhausted.
+- **Dependency Advisories**: Same compatible pins (`zod <4.6.6` via `@google/genai`, dev-only `vitest`/`tinypool`).

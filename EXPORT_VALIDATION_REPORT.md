@@ -1,18 +1,13 @@
-# Export Validation Report — CareerAlign AI V3
+# Export Validation Report — CareerAlign AI V4
 
-## Verification Summary (PASS)
-1. **PDF Exports (`pdf-lib` + `DejaVu`)**:
-   - Verified across all 18 templates (`tests/unit/export-audit.test.ts` and `tests/unit/corrective-audit.test.ts`).
-   - Preserves Unicode glyphs (`₹`, `€`, accented characters), wraps long unbroken strings without overflowing margins, embeds clickable `/Subtype /Link` URI annotations, and preserves selectable text (`extractTextFromPdfBuffer`).
-   - Consistent `>= 95/100` parseability verified across unsaved sample resumes (`tests/unit/ats-and-jd.test.ts`).
-2. **Word DOCX Exports (`docx`)**:
-   - Verified template-specific alignment, accent colors, font family preferences, and section casing in `word/document.xml` across all 18 templates.
-   - Verified Word Editor live `richTextHtml` exports reflect actual TipTap edits rather than stale schema JSON (`generateDocxFromRichTextHtml`), after `sanitizeRichTextHtml`.
-3. **LaTeX Source & Offline Tectonic PDF Compilation**:
-   - Verified distinct LaTeX `.tex` output across all 18 templates including Jake's Resume MIT license & attribution.
-   - Verified live Render compilation (`POST /api/latex/compile`) running `tectonic -X compile ... --untrusted -C` produces `resume_latex.pdf` inside `/latex-studio`.
-4. **Application Kit ZIP & Text Formats**:
-   - `/api/export` supports PDF, DOCX, TEX, ZIP, TXT, JSON, HTML, and MD; Smart Apply Studio packages `resume.pdf`, `resume.docx`, `resume.tex`, cover letter, outreach, email, interview prep, skill gap report, and `ats-report.json` into a single ZIP via `JSZip`.
-
-## Documented Caveats
-- Word (`.docx`), browser `<ResumePreview>`, and LaTeX PDF engines naturally exhibit minor line-wrap/spacing differences due to distinct layout renderers.
+## Verification Results (PASS)
+1. **PDF Exports (`pdf-lib` + `DejaVu`) & Extraction (`pdf-extract.ts`)**:
+   - All 18 templates generate distinct, selectable Unicode PDFs (`₹`, `€`, clickable URI annotations, clean wrapping).
+   - Live Smart Apply & ATS Checker on Vercel (`02d051d`) verified real exported PDF text extraction (`pdfExtractionStatus: "passed"`, `2,069` extracted characters, `100/100` parseability, zero hardcoded pass scores).
+2. **DOCX Exports (`docx`) & Word Editor Fidelity**:
+   - Verified distinct XML alignment, accent colors, fonts, and casing across all 18 templates, plus live DOCX extraction (`passed`, `1,910` chars on Vercel).
+   - Verified Word Editor exports sanitized live TipTap `richTextHtml`.
+3. **LaTeX Source & Render Offline Compilation (`tectonic -C`)**:
+   - Verified distinct `.tex` templates across all 18 templates and live offline compilation in Render Docker (`resume_latex.pdf`).
+4. **Smart Apply Complete Application Kit ZIP (`JSZip`)**:
+   - Unit test in [security-and-v3.test.ts](file:///c:/Users/abhinayreddy/Desktop/personal/tests/unit/security-and-v3.test.ts) unpacked actual generated ZIP buffers and verified readable `resume.pdf`, `resume.docx`, `resume.tex`, `cover-letter.txt`, `recruiter-outreach.txt`, and `application-email.txt`; V4 added `latex-project.zip`, `recruiter-review.md`, and `final-application-report.md` to `/smart-apply`.

@@ -1,22 +1,15 @@
-# Feature Checklist — CareerAlign AI V3
+# Feature Checklist — CareerAlign AI V4
 
-Status Classification: **PASS** | **FAIL** | **PARTIAL** | **NOT TESTED**
+Status Scale: **PASS** | **FAIL** | **PARTIAL** | **NOT TESTED**
 
-## Bugs & Architecture Remediation
-- **PASS**: Fix `ats_analyses_resume_id_fkey` & parent-before-dependent cloud sync ordering (`ensureResumePersistedToCloud` in [supabase-sync.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/store/supabase-sync.ts)).
-- **PASS**: Resolve PDF parseability inconsistency (`50/100` vs `90/100` -> `>=95/100`) by removing pipe false-positives in [engine.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/ats/engine.ts) and adding `pdf-parse` empty-text fallback in [pdf-extract.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/import/pdf-extract.ts) (`tests/unit/ats-and-jd.test.ts`).
-- **PASS**: Deduplicated cloud-sync toast notifications and race-condition sequence guards (`syncSeqRef`) in [workspace-provider.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/components/providers/workspace-provider.tsx).
-- **PASS**: Live sync status pill (`Saving...`, `Saved to cloud`, `Saved locally`, `Sync pending`, `Sync failed`, `Offline · Saved locally`) in [app-shell.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/components/layout/app-shell.tsx).
-- **PASS**: Word Editor & LaTeX Studio save/reload persistence and `workspaceEpoch` synchronization.
-
-## Core Platform & Workflows
-- **PASS**: All 30 App Router routes including Landing, Login, Register, Forgot Password, Dashboard, Builder, Smart Apply Studio, Templates, JD Analyzer, ATS Checker, AI Optimizer, Word Editor, LaTeX Studio, Cover Letter, Interview Prep, LinkedIn Optimizer, Job Tracker, Master Profile, Career Toolkit, Portfolio, Saved Resumes, Version History, Profile, Settings, Pricing, Help, Privacy, Terms, Admin, 404.
-- **PASS**: **Smart Apply Studio** (`/smart-apply`) — source selection, SSRF-safe JD URL import, ATS before/after comparison, truthful accept/reject/undo tailoring, full Application Kit ZIP (`resume.pdf`, `resume.docx`, `resume.tex`, cover letter, recruiter outreach, application email, interview prep, skill gap report, ATS JSON), and Job Tracker persistence.
-- **PASS**: **Master Candidate Profile** (`/master-profile`) — 18-section schema support + `factSources` origin tracking and explicit sync approval.
-- **PASS**: **18 Resume Templates & Exports** — Template-aware PDF (`pdf-lib` + `DejaVu`), DOCX (`docx`), LaTeX (`tectonic`), HTML, Markdown, TXT, and JSON verified across unit/export tests (`tests/unit/export-audit.test.ts`, `tests/unit/corrective-audit.test.ts`).
-
-## Security, Auth & Database
-- **PASS**: Live Supabase schema (`18` tables, `18/18` RLS enabled, `18` template seeds, privilege-escalation trigger, PostgREST grants `003_grants.sql`).
-- **PASS**: SSRF guard (`validatePublicHttpUrl` + DNS private-IP check in `/api/jd/fetch-url`) and XSS sanitizer (`sanitizeRichTextHtml`) verified by unit tests (`tests/unit/security-and-v3.test.ts`).
-- **PARTIAL**: Scanned PDF OCR is not built-in (warns user when extracted text is sparse); Razorpay checkout & Pro tier remain disabled in free non-commercial staging (`NEXT_PUBLIC_BILLING_ENABLED=false`).
-- **NOT TESTED**: Live automated two-account browser switching on Vercel; manual NVDA/JAWS screen-reader WCAG 2.2 AA certification audit; Safari/WebKit browser engine test.
+- **PASS**: **Master Candidate Profile (`/master-profile`)** — 18 sections + `careerPreferences` (work authorization, preferred locations, active backlogs, work arrangement) + `factSources` origin & verification status.
+- **PASS**: **Intelligent JD Analyzer (`/jd-analyzer`, `jd-parser.ts`)** — Role, company, industry, seniority, work mode, employment type, deadline, batch/CGPA criteria, explicitly required vs preferred classification, `REST`/`rest` normalization, prompt-injection stripping, SSRF-safe `/api/jd/fetch-url`.
+- **PASS**: **Application Readiness Checker (`evaluateApplicationReadiness`)** — Checks education, graduation year/batch, CGPA cutoff, backlogs, experience duration, mandatory skills, certifications, location/work authorization (`met` / `unmet` / `missing_info` / `unclear`) without fabricating facts.
+- **PASS**: **Human Writing Quality & Candidate-Side Recruiter Review (`v4-engines.ts`)** — Detects AI clichés, buzzwords, repeated verbs/skills, vague bullets, long sentences; applies safe punctuation/dedup fixes; lists strengths, weaknesses, uncertainties, and recruiter questions.
+- **PASS**: **Smart Apply Studio (`/smart-apply`)** — Multi-step validated agent, cancellation, readiness check, before/after PDF+DOCX extraction ATS, truthful diff accept/reject/undo, 12-file Application Kit ZIP, and Job Tracker save.
+- **PASS**: **Rejection Intelligence Center (`/rejection-intelligence`)** — Rejection email parser distinguishing generic templates vs disclosed reasons, 8 outcome stages, missing-skill pattern analysis, private local storage.
+- **PASS**: **Career Readiness Dashboard (`/dashboard`)** — Real Application -> Shortlist -> Assessment -> Interview -> Offer funnel computed from actual logged data (`0` / `null` safe).
+- **PASS**: **All 18 Resume Templates, Word Editor & LaTeX Studio** — Distinct PDF/DOCX/LaTeX outputs + live Render offline Tectonic compilation (`-C`).
+- **PASS**: **Auth, Two-Account Live Isolation, Exports & Deletion** — Verified live on `https://careeralign-ai-ten.vercel.app/`.
+- **PARTIAL**: Scanned PDF OCR missing (warns user); paid checkout/billing disabled in free staging (`NEXT_PUBLIC_BILLING_ENABLED=false`).
+- **NOT TESTED**: Automated Safari/WebKit and Brave manual run; formal screen-reader WCAG 2.2 AA certification.

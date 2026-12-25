@@ -1,20 +1,14 @@
 # Changelog — CareerAlign AI
 
-## V3 Remediation & Smart Apply Release (`f95f0ed` + Docs)
+## V4 — Mission Get Hired 2027 (`02d051d` + Audit Deliverables)
 ### Fixed
-- Resolved live `ats_analyses_resume_id_fkey` and dependent FK failures by ensuring parent `resumes` rows persist to Supabase before child inserts (`ensureResumePersistedToCloud` in `src/lib/store/supabase-sync.ts`).
-- Fixed PDF document parseability false-positive (`tableRiskDetected` firing `-10` on single-line `|` contact separators) and `pdf-extract` fallback (`pdf-parse`) when `pdfjs` returns empty text.
-- Eliminated duplicate cloud-sync error toasts and account-switching race conditions in `WorkspaceProvider`.
-- Applied missing Supabase migrations (`001_initial_schema.sql`, `002_rbac_and_soft_delete.sql`), seeded `18` templates, granted PostgREST privileges (`003_grants.sql`), and consolidated `supabase/apply_all_safe.sql`.
-- Synced `LATEX_COMPILER_API_KEY` across Vercel & Render, added missing Tectonic shared libraries, and pre-warmed font metrics (`lasy5`–`lasy10`, `helvet`, `lmroman*`) inside `services/latex-compiler/Dockerfile` with offline `-C` enforcement.
-- Fixed bracketed IPv6 SSRF detection (`http://[::1]/`) in `src/lib/security/sanitize.ts`.
-- Updated default `GEMINI_MODEL` to `gemini-3.5-flash-lite` in `src/lib/env.ts`.
+- **Live PDF Extraction & Parseability**: Preloaded `pdfjs-dist` worker (`globalThis.pdfjsWorker`), added `outputFileTracingIncludes` in `next.config.ts` for `/api/**/*`, fixed `pdfExtractedChars` fallback masking (`0` when failed/untested), and separated reading-order warnings from extraction failures. Live Vercel parseability verified at `100/100` with `2,069` PDF chars & `1,910` DOCX chars.
+- **JD Parsing & Keyword Deduplication**: Added `Responsibilities` vs `Requirements` section tracking, cleaner title/employer separation, universal non-tech + tech industry/seniority/eligibility extraction, and canonical deduplication (`REST`/`rest`).
+- **Smart Apply Writing & Cloud Sync Badge**: Replaced raw JD concatenation with `generateTruthfulSummaryForTarget` and fixed single-line cloud-sync status pill (`17px` height) in `AppShell`.
 
 ### Added
-- **Smart Apply Studio (`/smart-apply`)**: End-to-end 1-click workflow from resume/master profile + JD paste/SSRF-safe URL import (`/api/jd/fetch-url`) to truthful tailoring diff, before/after ATS scores, complete Application Kit ZIP export, and Job Tracker saving.
-- Live **Cloud Sync & Connectivity Badge** (`Saving...`, `Saved to cloud`, `Saved locally`, `Sync pending`, `Sync failed`, `Offline`) in `AppShell`.
-- **Master Profile Extensions**: All 18 sections + `factSources` origin tracking.
-- **Word Editor**: Find & Replace, Page Break button, and `sanitizeRichTextHtml` XSS filtering.
-- **Portfolio Builder**: Theme selector (`Minimal Navy`, `Slate Editorial`, `Dark Developer`), Print view, and explicit privacy notice.
-- **PWA Manifest**: `/manifest.webmanifest` (`src/app/manifest.ts`).
-- **ATS Checker**: Severity-ranked actionable fixes, bullet quality diagnostics, and downloadable JSON/Markdown ATS reports.
+- **Application Readiness Checker (`evaluateApplicationReadiness`)**: 8-check pre-generation eligibility evaluation (`met`, `unmet`, `missing_info`, `unclear`) with factual evidence.
+- **Human Writing Quality & Candidate-Side Recruiter Review (`v4-engines.ts`)**: Detects AI clichés, buzzwords, repeated verbs/skills, and length issues; applies safe punctuation/dedup fixes; provides practical recruiter strengths/weaknesses/questions.
+- **15-Step Smart Apply Agent (`/smart-apply`)**: Integrated JD analysis, readiness, recommended template selection, baseline + revalidated PDF/DOCX extraction, diff review with fact sources & undo, 12-file Kit ZIP, cancellation, and tracker saving.
+- **Rejection Intelligence Center (`/rejection-intelligence`)**: Rejection email parser distinguishing generic templates from explicit reasons, 8 outcome stages, missing-skill pattern loop, and Dashboard Career Application Funnel (`Applications -> Shortlists -> Assessments -> Interviews -> Offers`).
+- **Master Profile & Interview Prep Extensions**: Added `careerPreferences` (work authorization, locations, backlogs, arrangement) + `factSources` verification status; added Coding/SQL practice focus modes, deterministic offline fallback, and Mock Text Interview STAR evaluator.
