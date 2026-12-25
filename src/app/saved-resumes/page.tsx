@@ -26,10 +26,12 @@ import {
   upsertResumeToCloud,
 } from "@/lib/store/supabase-sync";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
+import { useWorkspace } from "@/components/providers/workspace-provider";
 import { formatDate } from "@/lib/utils";
 
 export default function SavedResumesPage() {
   const hydrated = useIsHydrated();
+  const { workspaceEpoch } = useWorkspace();
   if (!hydrated) {
     return (
       <AppShell title="Saved Resumes">
@@ -37,7 +39,7 @@ export default function SavedResumesPage() {
       </AppShell>
     );
   }
-  return <SavedResumesContent />;
+  return <SavedResumesContent key={workspaceEpoch} />;
 }
 
 function SavedResumesContent() {

@@ -35,10 +35,12 @@ import {
 } from "@/lib/store/workspace-store";
 import { createEmptyResume } from "@/lib/schema/resume";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
+import { useWorkspace } from "@/components/providers/workspace-provider";
 import { formatDate } from "@/lib/utils";
 
 export default function DashboardPage() {
   const hydrated = useIsHydrated();
+  const { workspaceEpoch } = useWorkspace();
   if (!hydrated) {
     return (
       <AppShell title="Dashboard">
@@ -46,7 +48,7 @@ export default function DashboardPage() {
       </AppShell>
     );
   }
-  return <DashboardContent />;
+  return <DashboardContent key={workspaceEpoch} />;
 }
 
 function DashboardContent() {

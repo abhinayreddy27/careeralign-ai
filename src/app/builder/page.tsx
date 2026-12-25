@@ -53,10 +53,12 @@ import {
   upsertVersionToCloud,
 } from "@/lib/store/supabase-sync";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
+import { useWorkspace } from "@/components/providers/workspace-provider";
 import { slugifyFilename } from "@/lib/utils";
 
 export default function ResumeBuilderPage() {
   const hydrated = useIsHydrated();
+  const { workspaceEpoch } = useWorkspace();
   if (!hydrated) {
     return (
       <AppShell title="Visual Resume Builder">
@@ -64,7 +66,7 @@ export default function ResumeBuilderPage() {
       </AppShell>
     );
   }
-  return <ResumeBuilderContent />;
+  return <ResumeBuilderContent key={workspaceEpoch} />;
 }
 
 function ResumeBuilderContent() {

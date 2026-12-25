@@ -573,3 +573,22 @@ ON CONFLICT (id) DO UPDATE SET
 -- Reload PostgREST schema cache
 NOTIFY pgrst, 'reload schema';
 
+
+-- Backfill profiles for any existing auth.users
+INSERT INTO public.profiles (id, email, full_name)
+SELECT id, email, COALESCE(raw_user_meta_data->>'full_name', '')
+FROM auth.users
+ON CONFLICT (id) DO NOTHING;
+NOTIFY pgrst, 'reload schema';
+
+
+-- Migration 003: PostgREST grants
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT SELECT ON public.resume_templates TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO authenticated;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
+NOTIFY pgrst, 'reload schema';
+
