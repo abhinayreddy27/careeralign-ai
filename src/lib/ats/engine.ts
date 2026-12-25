@@ -253,9 +253,10 @@ export function analyzeResumeAts(
   const unsupportedMatches = Array.from(
     new Set(fallbackPlain.match(/[\u25A0-\u25FF\u2600-\u26FF\u2700-\u27BF]/g) || [])
   );
-  const fullNameLower = resume.personalInfo.fullName.trim().toLowerCase();
+  const fullNameLower = resume.personalInfo.fullName.trim().toLowerCase().replace(/\s+/g, " ");
+  const normalizedStart = resumeLower.replace(/\s+/g, " ").slice(0, 500);
   const readingOrderOk =
-    !fullNameLower || resumeLower.slice(0, 350).includes(fullNameLower);
+    !fullNameLower || normalizedStart.includes(fullNameLower);
   const columnRiskDetected =
     resumeText.split(/\r?\n/).filter((l) => /\t{2,}|\S\s{8,}\S/.test(l)).length >= 2;
   const tableRiskDetected =
@@ -282,7 +283,7 @@ export function analyzeResumeAts(
   const parseabilityDiagnostics: ParseabilityDiagnostics = {
     pdfExtractionStatus: pdfStatus,
     docxExtractionStatus: docxStatus,
-    pdfExtractedChars: exportedPdfText?.length ?? fallbackPlain.length,
+    pdfExtractedChars: exportedPdfText !== undefined ? exportedPdfText.length : 0,
     docxExtractedChars: exportedDocxText?.length ?? 0,
     readingOrderOk,
     columnRiskDetected,
@@ -465,12 +466,20 @@ export function analyzeResumeAts(
   };
 
   const actionableFixes: ActionableAtsFix[] = [];
-  if (parsingErrors.length) {
+  if (pdfStatus === "failed" || docxStatus === "failed") {
     actionableFixes.push({
       severity: "critical",
-      category: "Parseability",
-      title: "Document extraction failed or lost reading order",
-      suggestion: parsingErrors.join(" "),
+      category: "Extraction",
+      title: "Exported document extraction failed",
+      suggestion: parsingErrors.filter((e) => e.includes("extraction failed")).join(" "),
+    });
+  }
+  if (!readingOrderOk) {
+    actionableFixes.push({
+      severity: "warning",
+      category: "Reading Order",
+      title: "Candidate name not found near top of extracted text",
+      suggestion: "Keep contact header at the very top of your single-column layout for clear ATS reading order.",
     });
   }
   if (contactIssues.length) {

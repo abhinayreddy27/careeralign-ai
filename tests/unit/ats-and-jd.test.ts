@@ -37,6 +37,49 @@ describe("JD Parser & ATS Engine", () => {
     expect(report.generalQualityScore).toBeGreaterThan(70);
   });
 
+  it("separates JD title, employer, requirements, and responsibilities and normalizes duplicate REST/rest keywords", () => {
+    const structuredJd = `
+      Senior Backend Engineer
+      Acme Cloud Systems
+      Location: Bengaluru (Hybrid)
+
+      Responsibilities:
+      - Design and maintain scalable microservices and REST APIs.
+      - Improve database observability and CI/CD pipelines.
+
+      Requirements:
+      - 4+ years of experience with TypeScript, PostgreSQL, and rest services.
+      - Bachelor's degree in Computer Science.
+
+      Preferred:
+      - Experience with Kubernetes and Terraform.
+    `;
+    const parsed = parseJobDescription(structuredJd);
+    expect(parsed.jobTitle).toBe("Senior Backend Engineer");
+    expect(parsed.companyName).toBe("Acme Cloud Systems");
+    expect(parsed.location).toBe("Bengaluru (Hybrid)");
+    expect(parsed.responsibilities.some((r) => r.includes("Design and maintain"))).toBe(true);
+    expect(parsed.responsibilities.some((r) => r.includes("4+ years"))).toBe(false);
+    expect(parsed.experienceRequirements.some((r) => r.includes("4+ years"))).toBe(true);
+
+    const restMatches = parsed.importantKeywords.filter((k) => k.toLowerCase() === "rest");
+    expect(restMatches).toEqual(["REST"]);
+  });
+
+  it("reports 0 pdfExtractedChars honestly when PDF extraction fails rather than masking with plain-text length", () => {
+    const failedReport = analyzeResumeAts(
+      SAMPLE_EXPERIENCED_RESUME,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { pdf: "failed", docx: "not_tested" }
+    );
+    expect(failedReport.parseabilityDiagnostics.pdfExtractionStatus).toBe("failed");
+    expect(failedReport.parseabilityDiagnostics.pdfExtractedChars).toBe(0);
+    expect(failedReport.actionableFixes.some((f) => f.title.includes("extraction failed"))).toBe(true);
+  });
+
   it("produces consistent >= 95 document parseability across exported PDF and DOCX for unsaved samples", async () => {
     for (const sample of [SAMPLE_EXPERIENCED_RESUME, SAMPLE_FRESHER_RESUME]) {
       const pdfBytes = await generatePdfBytes(sample, "traditional-ats");

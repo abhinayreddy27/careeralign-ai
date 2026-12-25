@@ -267,12 +267,12 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             {mounted && (
               <span
                 aria-live="polite"
                 className={cn(
-                  "hidden sm:inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                  "hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-none",
                   isOffline || syncState === "saved_local"
                     ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
                     : syncState === "sync_failed" || syncState === "conflict_detected"
@@ -282,6 +282,7 @@ export function AppShell({
                         : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
                 )}
               >
+                <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />
                 {isOffline
                   ? "Offline · Saved locally"
                   : syncState === "saving"
@@ -300,7 +301,7 @@ export function AppShell({
             <CommandSearch />
             {actions}
             {isSignedIn && (
-              <Button variant="ghost" size="sm" onClick={handleSignOut}>
+              <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0" onClick={handleSignOut}>
                 Sign out
               </Button>
             )}

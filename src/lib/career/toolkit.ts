@@ -172,3 +172,42 @@ Sincerely,
 ${p.fullName || "[Your Name]"}
 ${[p.email, p.phone, p.location].filter(Boolean).join(" | ")}`.trim();
 }
+
+export function generateTruthfulSummaryForTarget(
+  resume: ResumeData,
+  targetRole: string,
+  matchedSkills: string[]
+): string {
+  const cleanRole =
+    targetRole && targetRole.length <= 60 && !/[.;]/.test(targetRole)
+      ? targetRole.trim()
+      : "";
+  const candidateSkills = Array.from(
+    new Set(resume.technicalSkills.flatMap((cat) => cat.items).map((s) => s.trim()).filter(Boolean))
+  );
+  const candidateSkillSet = new Set(candidateSkills.map((s) => s.toLowerCase()));
+  const verifiedMatched = matchedSkills.filter((s) => candidateSkillSet.has(s.toLowerCase()));
+  const highlightedSkills = (verifiedMatched.length > 0 ? verifiedMatched : candidateSkills).slice(0, 5);
+
+  const primaryExp = resume.experience[0] || resume.internships[0];
+  const primaryProject = resume.personalProjects[0] || resume.academicProjects[0];
+
+  const identity = resume.personalInfo.headline.trim()
+    || (resume.fresherMode ? "Engineering graduate" : "Software engineer");
+  const roleLead = cleanRole
+    ? `${identity} targeting ${cleanRole} roles`
+    : identity;
+
+  const experienceClause = primaryExp
+    ? ` with verified experience as ${primaryExp.role} at ${primaryExp.company}`
+    : primaryProject
+      ? ` with hands-on project experience building ${primaryProject.title}`
+      : "";
+
+  const skillsSentence =
+    highlightedSkills.length > 0
+      ? ` Core verified stack includes ${highlightedSkills.join(", ")}.`
+      : "";
+
+  return `${roleLead}${experienceClause}.${skillsSentence}`.trim();
+}

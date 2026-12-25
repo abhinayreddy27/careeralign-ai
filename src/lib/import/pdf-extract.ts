@@ -3,6 +3,10 @@ export async function extractTextFromPdfBuffer(
 ): Promise<{ text: string; numpages: number }> {
   const bytes = data instanceof Uint8Array ? new Uint8Array(data) : new Uint8Array(data);
   try {
+    const g = globalThis as Record<string, unknown>;
+    if (!g.pdfjsWorker) {
+      g.pdfjsWorker = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+    }
     const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const doc = await pdfjs.getDocument({
       data: bytes,
@@ -16,7 +20,9 @@ export async function extractTextFromPdfBuffer(
       const tc = await page.getTextContent();
       const pageText = tc.items
         .map((item) => ("str" in item ? item.str : ""))
-        .join(" ");
+        .join(" ")
+        .replace(/[ \t]{2,}/g, " ")
+        .trim();
       pages.push(pageText);
     }
     const combined = pages.join("\n").trim();
@@ -27,11 +33,14 @@ export async function extractTextFromPdfBuffer(
       };
     }
   } catch {
-    // Fall back to pdf-parse if pdfjs worker initialization fails in serverless environments
+    // Fall back to pdf-parse if pdfjs fails in a restricted runtime
   }
 
   const pdfParseModule = await import("pdf-parse/lib/pdf-parse.js");
   const pdfParse = pdfParseModule.default ?? pdfParseModule;
   const res = await pdfParse(Buffer.from(bytes));
-  return { text: (res.text || "").trim(), numpages: res.numpages || 1 };
+  return {
+    text: (res.text || "").replace(/[ \t]{2,}/g, " ").trim(),
+    numpages: res.numpages || 1,
+  };
 }

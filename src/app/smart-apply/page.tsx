@@ -32,6 +32,7 @@ import {
   generateApplicationEmail,
   generateRecruiterOutreach,
   generateTruthfulCoverLetterDraft,
+  generateTruthfulSummaryForTarget,
 } from "@/lib/career/toolkit";
 import {
   createResumeVersion,
@@ -233,20 +234,18 @@ function SmartApplyContent() {
 
     // Always offer a truthful deterministic summary alignment if AI did not return one
     if (nextChanges.length === 0 && initialReport?.parsedJd) {
-      const roleTitle = initialReport.parsedJd.jobTitle || "Software Engineer";
+      const roleTitle = initialReport.parsedJd.jobTitle || "";
       const matched = initialReport.matchedKeywords.slice(0, 6);
       const currentSummary = startingData.summary.trim();
-      if (matched.length > 0) {
-        const alignedSummary = currentSummary
-          ? `${currentSummary} Aligned for ${roleTitle} responsibilities involving ${matched.join(", ")}.`
-          : `Candidate targeting ${roleTitle} with verified experience in ${matched.join(", ")}.`;
+      const tailoredSummary = generateTruthfulSummaryForTarget(startingData, roleTitle, matched);
+      if (tailoredSummary && tailoredSummary !== currentSummary) {
         nextChanges.push({
           id: crypto.randomUUID(),
           section: "summary",
           originalText: currentSummary || "(empty summary)",
-          suggestedText: alignedSummary,
+          suggestedText: tailoredSummary,
           reason:
-            "Highlights only already-verified skills matching the job description without inventing credentials or metrics.",
+            "Synthesizes a concise summary solely from your verified experience/projects and matching technical skills without copying JD sentences.",
           source: "deterministic",
           status: "pending",
         });

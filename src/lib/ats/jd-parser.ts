@@ -38,6 +38,21 @@ const SKILL_ABBREVIATIONS: Record<string, string> = {
   nextjs: "Next.js",
 };
 
+const CANONICAL_KEYWORD_MAP: Record<string, string> = Object.fromEntries([
+  ...KNOWN_TECH_SKILLS.map((s) => [s.toLowerCase(), s]),
+  ["microservices", "Microservices"],
+  ["distributed systems", "Distributed Systems"],
+  ["sla", "SLA"],
+  ["observability", "Observability"],
+  ["rbac", "RBAC"],
+  ["rls", "RLS"],
+  ["etl", "ETL"],
+  ["mlops", "MLOps"],
+  ["devsecops", "DevSecOps"],
+  ["cloud-native", "Cloud-Native"],
+  ["saas", "SaaS"],
+]);
+
 const KNOWN_SOFT_SKILLS = [
   "communication", "leadership", "collaboration", "problem solving", "mentoring",
   "agile", "scrum", "cross-functional", "stakeholder management", "ownership",
@@ -67,6 +82,20 @@ export function sanitizeUntrustedText(raw: string): {
   return { cleanText, injectionDetected };
 }
 
+export function normalizeKeywordList(terms: string[]): string[] {
+  const deduped = new Map<string, string>();
+  for (const raw of terms) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    const canonical = CANONICAL_KEYWORD_MAP[key] || trimmed;
+    if (!deduped.has(key)) {
+      deduped.set(key, canonical);
+    }
+  }
+  return Array.from(deduped.values());
+}
+
 export function parseJobDescription(rawText: string): ParsedJobDescription {
   const { cleanText, injectionDetected } = sanitizeUntrustedText(rawText);
   const lines = cleanText
@@ -77,26 +106,61 @@ export function parseJobDescription(rawText: string): ParsedJobDescription {
   const lower = cleanText.toLowerCase();
 
   let jobTitle = "";
-  const titleMatch = cleanText.match(/(?:Job Title|Role|Position)\s*:\s*([^\n]+)/i);
+  let companyName = "";
+  const titleMatch = cleanText.match(/(?:Job Title|Role|Position|Title)\s*:\s*([^\n]+)/i);
   if (titleMatch) {
     jobTitle = titleMatch[1].trim();
-  } else if (lines[0] && lines[0].length < 80) {
-    jobTitle = lines[0];
+  } else {
+    const candidateHeader = lines.find(
+      (l) =>
+        l.length > 2 &&
+        l.length <= 90 &&
+        !/^(job description|about us|overview|responsibilities|requirements|qualifications|location|company)\b/i.test(l)
+    );
+    if (candidateHeader) {
+      const atSplit = candidateHeader.match(/^(.+?)\s+(?:at|@|—|–|\|)\s+(.+)$/);
+      if (atSplit) {
+        jobTitle = atSplit[1].trim();
+        companyName = atSplit[2].trim();
+      } else {
+        jobTitle = candidateHeader;
+      }
+    }
   }
 
-  let companyName = "";
-  const companyMatch = cleanText.match(/(?:Company|Organization)\s*:\s*([^\n]+)/i);
-  if (companyMatch) companyName = companyMatch[1].trim();
+  // Strip trailing " at Company" or " - Company" inside explicit Job Title line if company wasn't set
+  const embeddedAt = jobTitle.match(/^(.+?)\s+at\s+([A-Z][\w .&-]{1,40})$/);
+  if (embeddedAt) {
+    jobTitle = embeddedAt[1].trim();
+    if (!companyName) companyName = embeddedAt[2].trim();
+  }
+
+  const companyMatch = cleanText.match(/(?:Company|Organization|Employer)\s*:\s*([^\n]+)/i);
+  if (companyMatch) {
+    companyName = companyMatch[1].trim();
+  } else if (!companyName && lines.length >= 2) {
+    const secondLine = lines[1];
+    if (
+      secondLine !== jobTitle &&
+      secondLine.length <= 60 &&
+      !/^(location|city|about|responsibilities|requirements|qualifications|preferred|required|summary|overview)\b/i.test(secondLine) &&
+      !/:/.test(secondLine)
+    ) {
+      companyName = secondLine;
+    }
+  }
 
   let location = "";
-  const locMatch = cleanText.match(/(?:Location|City)\s*:\s*([^\n]+)/i);
+  const locMatch = cleanText.match(/(?:Location|City|Work\s*Mode)\s*:\s*([^\n]+)/i);
   if (locMatch) location = locMatch[1].trim();
   else if (/\bremote\b/i.test(cleanText)) location = "Remote";
 
-  // Split preferred vs required context
-  const prefIndex = lower.search(/preferred|nice to have|bonus|optional/);
-  const requiredPart = prefIndex > 0 ? lower.slice(0, prefIndex) : lower;
-  const preferredPart = prefIndex > 0 ? lower.slice(prefIndex) : "";
+  // Split preferred vs required context for skill categorization
+  const prefIndex = lower.search(/(?:^|\n)\s*(?:preferred|nice to have|bonus|optional)\b/i);
+  const fallbackPrefIndex = prefIndex >= 0 ? prefIndex : lower.search(/\b(preferred|nice to have|bonus)\b/);
+  const splitIdx = fallbackPrefIndex > 0 ? fallbackPrefIndex : -1;
+  const requiredPart = splitIdx > 0 ? lower.slice(0, splitIdx) : lower;
+  const preferredPart = splitIdx > 0 ? lower.slice(splitIdx) : "";
 
   const requiredTechnicalSkills: string[] = [];
   const preferredTechnicalSkills: string[] = [];
@@ -113,10 +177,7 @@ export function parseJobDescription(rawText: string): ParsedJobDescription {
 
   for (const [abbr, canonical] of Object.entries(SKILL_ABBREVIATIONS)) {
     const regex = new RegExp(`(?:^|[^a-z0-9])${abbr}(?:$|[^a-z0-9])`, "i");
-    if (
-      regex.test(requiredPart) &&
-      !requiredTechnicalSkills.includes(canonical)
-    ) {
+    if (regex.test(requiredPart) && !requiredTechnicalSkills.includes(canonical)) {
       requiredTechnicalSkills.push(canonical);
     } else if (
       preferredPart &&
@@ -130,42 +191,87 @@ export function parseJobDescription(rawText: string): ParsedJobDescription {
 
   const softSkills = KNOWN_SOFT_SKILLS.filter((s) => lower.includes(s));
 
-  const experienceRequirements = lines.filter((l) =>
-    /(\d+\+?\s*years?|experience\s+(with|in)|proficient\s+in)/i.test(l)
-  );
-  const educationalQualifications = lines.filter((l) =>
-    /(bachelor|master|b\.tech|b\.e\.|m\.tech|b\.s\.|m\.s\.|degree|computer science)/i.test(l)
-  );
-  const certifications = lines.filter((l) =>
-    /(certified|certification|aws\s+certified|cissp|cka|security\+)/i.test(l)
-  );
-  const responsibilities = lines
-    .filter((l) => /^[-*•]/.test(l) && l.length > 20)
-    .map((l) => l.replace(/^[-*•]\s*/, ""))
-    .slice(0, 12);
+  // Track section context so responsibilities and requirements stay cleanly separated
+  type SectionBucket = "general" | "responsibilities" | "requirements" | "preferred";
+  let currentSection: SectionBucket = "general";
+  const responsibilities: string[] = [];
+  const requirementBullets: string[] = [];
 
-  const industryTerminology = Array.from(
-    new Set(
-      (cleanText.match(/\b(microservices|distributed systems|ci\/cd|sla|observability|rest|graphql|rbac|rls|etl|mlops|devsecops|owasp|cloud-native|saas)\b/gi) || [])
-        .map((w) => w.toLowerCase())
-    )
-  );
+  for (const line of lines) {
+    const cleanHeading = line.replace(/[:\-–—]+$/, "").trim();
+    if (
+      cleanHeading.length <= 50 &&
+      /^(responsibilities|key responsibilities|what you('ll| will) do|duties|role overview)$/i.test(cleanHeading)
+    ) {
+      currentSection = "responsibilities";
+      continue;
+    }
+    if (
+      cleanHeading.length <= 50 &&
+      /^(requirements|required qualifications|minimum qualifications|qualifications|must have|what we('re| are) looking for|skills required)$/i.test(cleanHeading)
+    ) {
+      currentSection = "requirements";
+      continue;
+    }
+    if (
+      cleanHeading.length <= 50 &&
+      /^(preferred|preferred qualifications|nice to have|bonus|optional)$/i.test(cleanHeading)
+    ) {
+      currentSection = "preferred";
+      continue;
+    }
 
-  const importantKeywords = Array.from(
-    new Set([...requiredTechnicalSkills, ...preferredTechnicalSkills, ...industryTerminology])
-  );
+    const isBullet = /^[-*•▪]|\d+\./.test(line);
+    const cleanedBullet = line.replace(/^([-*•▪]|\d+\.)\s*/, "").trim();
+    if (isBullet && cleanedBullet.length > 15) {
+      if (currentSection === "responsibilities") {
+        responsibilities.push(cleanedBullet);
+      } else if (currentSection === "requirements" || currentSection === "preferred") {
+        requirementBullets.push(cleanedBullet);
+      } else if (!/(\d+\+?\s*years?|bachelor|master|degree|proficient|required|preferred)/i.test(cleanedBullet)) {
+        responsibilities.push(cleanedBullet);
+      } else {
+        requirementBullets.push(cleanedBullet);
+      }
+    }
+  }
+
+  const experienceRequirements = Array.from(
+    new Set([
+      ...requirementBullets.filter((l) => /(\d+\+?\s*years?|experience\s+(with|in)|proficient\s+in)/i.test(l)),
+      ...lines.filter((l) => /(\d+\+?\s*years?|experience\s+(with|in)|proficient\s+in)/i.test(l)),
+    ])
+  ).slice(0, 8);
+
+  const educationalQualifications = lines
+    .filter((l) => /(bachelor|master|b\.tech|b\.e\.|m\.tech|b\.s\.|m\.s\.|degree|computer science)/i.test(l))
+    .slice(0, 5);
+  const certifications = lines
+    .filter((l) => /(certified|certification|aws\s+certified|cissp|cka|security\+)/i.test(l))
+    .slice(0, 5);
+
+  const rawIndustryTerms =
+    cleanText.match(
+      /\b(microservices|distributed systems|ci\/cd|sla|observability|rest|graphql|rbac|rls|etl|mlops|devsecops|owasp|cloud-native|saas)\b/gi
+    ) || [];
+  const industryTerminology = normalizeKeywordList(rawIndustryTerms);
+  const importantKeywords = normalizeKeywordList([
+    ...requiredTechnicalSkills,
+    ...preferredTechnicalSkills,
+    ...industryTerminology,
+  ]);
 
   return ParsedJobDescriptionSchema.parse({
     jobTitle,
     companyName,
     location,
-    requiredTechnicalSkills,
-    preferredTechnicalSkills,
+    requiredTechnicalSkills: normalizeKeywordList(requiredTechnicalSkills),
+    preferredTechnicalSkills: normalizeKeywordList(preferredTechnicalSkills),
     softSkills,
-    experienceRequirements: experienceRequirements.slice(0, 8),
-    educationalQualifications: educationalQualifications.slice(0, 5),
-    certifications: certifications.slice(0, 5),
-    responsibilities,
+    experienceRequirements,
+    educationalQualifications,
+    certifications,
+    responsibilities: responsibilities.slice(0, 12),
     importantKeywords,
     industryTerminology,
     promptInjectionDetected: injectionDetected,
