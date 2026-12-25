@@ -123,3 +123,52 @@ export function generateProfessionalBio(resume: ResumeData, thirdPerson = false)
     resume.summary || resume.objective || ""
   }`.trim();
 }
+
+export function generateRecruiterOutreach(
+  resume: ResumeData,
+  company: string,
+  role: string
+): string {
+  const p = resume.personalInfo;
+  const topSkills = resume.technicalSkills
+    .flatMap((c) => c.items)
+    .slice(0, 4)
+    .join(", ");
+  return `Hi [Recruiter Name],
+
+I recently noticed the ${role || "[Role]"} opening at ${company || "[Company]"}. My background includes hands-on work with ${
+    topSkills || "modern software systems"
+  }, and I have tailored my resume specifically to highlight aligned projects and experience.
+
+I would appreciate a quick conversation if you are actively reviewing candidates.
+
+Thanks,
+${p.fullName || "[Your Name]"}
+${p.linkedin || p.github || p.email || ""}`.trim();
+}
+
+export function generateTruthfulCoverLetterDraft(
+  resume: ResumeData,
+  company: string,
+  role: string,
+  matchedKeywords: string[]
+): string {
+  const p = resume.personalInfo;
+  const recentExp = resume.experience[0] || resume.internships[0];
+  const expSentence = recentExp
+    ? `Most recently, as ${recentExp.role} at ${recentExp.company}, I worked directly on deliverables relevant to this position.`
+    : `Through my academic and hands-on engineering projects, I have built verifiable foundations for this role.`;
+  return `Dear Hiring Manager,
+
+I am applying for the ${role || "[Role]"} position at ${company || "[Company]"}. Based on the requirements shared, my background aligns closely in areas including ${
+    matchedKeywords.slice(0, 6).join(", ") || "software development and problem solving"
+  }.
+
+${expSentence} Every qualification listed in my attached resume reflects verified experience and projects.
+
+Thank you for your time and consideration.
+
+Sincerely,
+${p.fullName || "[Your Name]"}
+${[p.email, p.phone, p.location].filter(Boolean).join(" | ")}`.trim();
+}

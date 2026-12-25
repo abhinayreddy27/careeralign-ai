@@ -13,6 +13,7 @@ import { generateLatexFromResume } from "@/lib/latex/generator";
 import { generateDocxFromRichTextHtml } from "@/lib/export/rich-text-docx";
 import { getAuthContext } from "@/lib/auth/guards";
 import { checkRateLimit } from "@/lib/ai/gemini";
+import { sanitizeRichTextHtml } from "@/lib/security/html-sanitize";
 import { slugifyFilename } from "@/lib/utils";
 
 const exportRequestSchema = z.object({
@@ -55,8 +56,9 @@ export async function POST(req: Request) {
     }
 
     if (format === "docx") {
-      const bytes = richTextHtml
-        ? await generateDocxFromRichTextHtml(richTextHtml, data.formatting.paperSize)
+      const safeHtml = richTextHtml ? sanitizeRichTextHtml(richTextHtml) : "";
+      const bytes = safeHtml
+        ? await generateDocxFromRichTextHtml(safeHtml, data.formatting.paperSize)
         : await generateDocxBytes(data, templateId);
       return new NextResponse(Buffer.from(bytes), {
         headers: {

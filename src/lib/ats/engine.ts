@@ -108,6 +108,20 @@ export interface ParseabilityDiagnostics {
   plainTextSimulation: string;
 }
 
+export interface ActionableAtsFix {
+  severity: "critical" | "warning" | "info";
+  category: string;
+  title: string;
+  suggestion: string;
+}
+
+export interface BulletQualitySummary {
+  totalBullets: number;
+  actionVerbRate: number;
+  quantifiedRate: number;
+  suggestions: string[];
+}
+
 export interface AtsAnalysisReport {
   overallScore: number;
   generalQualityScore: number;
@@ -138,6 +152,8 @@ export interface AtsAnalysisReport {
   keywordStuffingWarnings: string[];
   parsingErrors: string[];
   parseabilityDiagnostics: ParseabilityDiagnostics;
+  bulletQuality: BulletQualitySummary;
+  actionableFixes: ActionableAtsFix[];
   prioritizedRecommendations: string[];
   parsedJd?: ParsedJobDescription;
   disclaimer: string;
@@ -240,8 +256,11 @@ export function analyzeResumeAts(
   const fullNameLower = resume.personalInfo.fullName.trim().toLowerCase();
   const readingOrderOk =
     !fullNameLower || resumeLower.slice(0, 350).includes(fullNameLower);
-  const columnRiskDetected = /\t{2,}|\s{8,}/.test(resumeText);
-  const tableRiskDetected = /\|.+\|/.test(fallbackPlain);
+  const columnRiskDetected =
+    resumeText.split(/\r?\n/).filter((l) => /\t{2,}|\S\s{8,}\S/.test(l)).length >= 2;
+  const tableRiskDetected =
+    fallbackPlain.split(/\r?\n/).filter((l) => /^\s*\|.+\|\s*$/.test(l) || (l.match(/\|/g) || []).length >= 3).length >= 2 &&
+    fallbackPlain.split(/\r?\n/).filter((l) => /^\|?[\s:-]+\|[\s:-]+/.test(l)).length >= 1;
   const headerFooterRiskDetected = /page\s+\d+\s+of\s+\d+/i.test(resumeText);
   const hasZeroWidth = /[\u200B-\u200D\uFEFF]/.test(resumeText);
   const hiddenTextStatus = hasZeroWidth
@@ -420,6 +439,81 @@ export function analyzeResumeAts(
     recommendations.push(`Complete missing resume areas: ${completeness.missing.join(", ")}.`);
   }
 
+  const STRONG_VERBS = new Set([
+    "built", "designed", "led", "reduced", "improved", "architected", "implemented",
+    "launched", "automated", "optimized", "developed", "created", "managed", "delivered",
+    "engineered", "deployed", "scaled", "resolved", "migrated", "streamlined", "mentored",
+  ]);
+  const actionVerbBullets = allBullets.filter((b) => {
+    const firstWord = b.replace(/^[^a-z]+/, "").split(/\s+/)[0] || "";
+    return STRONG_VERBS.has(firstWord);
+  }).length;
+  const actionVerbRate = bulletCount > 0 ? Math.round((actionVerbBullets / bulletCount) * 100) : 0;
+  const quantifiedRate = bulletCount > 0 ? Math.round((quantifiedBullets / bulletCount) * 100) : 0;
+  const bulletSuggestions: string[] = [];
+  if (bulletCount > 0 && actionVerbRate < 60) {
+    bulletSuggestions.push("Start more bullets with strong action verbs (Built, Reduced, Led, Designed, Automated).");
+  }
+  if (bulletCount > 0 && quantifiedRate < 35) {
+    bulletSuggestions.push("Quantify truthful impact where known (latency %, users, build times, test coverage).");
+  }
+  const bulletQuality: BulletQualitySummary = {
+    totalBullets: bulletCount,
+    actionVerbRate,
+    quantifiedRate,
+    suggestions: bulletSuggestions,
+  };
+
+  const actionableFixes: ActionableAtsFix[] = [];
+  if (parsingErrors.length) {
+    actionableFixes.push({
+      severity: "critical",
+      category: "Parseability",
+      title: "Document extraction failed or lost reading order",
+      suggestion: parsingErrors.join(" "),
+    });
+  }
+  if (contactIssues.length) {
+    actionableFixes.push({
+      severity: "critical",
+      category: "Contact Info",
+      title: "Incomplete contact details",
+      suggestion: `Fix contact details: ${contactIssues.join(", ")}.`,
+    });
+  }
+  if (requiredSkillsMissing.length) {
+    actionableFixes.push({
+      severity: "warning",
+      category: "Skills Gap",
+      title: `${requiredSkillsMissing.length} mandatory JD skill(s) not detected`,
+      suggestion: `Review missing skills (add only if you genuinely have them): ${requiredSkillsMissing.join(", ")}.`,
+    });
+  }
+  if (dateConsistencyWarnings.length) {
+    actionableFixes.push({
+      severity: "warning",
+      category: "Dates",
+      title: "Timeline / date inconsistency",
+      suggestion: dateConsistencyWarnings.join(" "),
+    });
+  }
+  if (keywordStuffingWarnings.length) {
+    actionableFixes.push({
+      severity: "warning",
+      category: "Keywords",
+      title: "Possible keyword repetition",
+      suggestion: keywordStuffingWarnings.join(" "),
+    });
+  }
+  if (bulletSuggestions.length) {
+    actionableFixes.push({
+      severity: "info",
+      category: "Bullet Quality",
+      title: "Strengthen bullet phrasing",
+      suggestion: bulletSuggestions.join(" "),
+    });
+  }
+
   return {
     overallScore,
     generalQualityScore,
@@ -474,6 +568,8 @@ export function analyzeResumeAts(
     keywordStuffingWarnings,
     parsingErrors,
     parseabilityDiagnostics,
+    bulletQuality,
+    actionableFixes,
     prioritizedRecommendations: recommendations,
     parsedJd,
     disclaimer:

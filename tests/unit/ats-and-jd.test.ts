@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import mammoth from "mammoth";
 import { parseJobDescription } from "@/lib/ats/jd-parser";
 import { analyzeResumeAts } from "@/lib/ats/engine";
-import { SAMPLE_EXPERIENCED_RESUME } from "@/lib/schema/resume";
+import { generateDocxBytes, generatePdfBytes } from "@/lib/export/exporters";
+import { extractTextFromPdfBuffer } from "@/lib/import/pdf-extract";
+import { SAMPLE_EXPERIENCED_RESUME, SAMPLE_FRESHER_RESUME } from "@/lib/schema/resume";
 
 describe("JD Parser & ATS Engine", () => {
   it("extracts required and preferred skills and sanitizes prompt injection", () => {
@@ -32,5 +35,27 @@ describe("JD Parser & ATS Engine", () => {
     const report = analyzeResumeAts(SAMPLE_EXPERIENCED_RESUME);
     expect(report.hasJobDescription).toBe(false);
     expect(report.generalQualityScore).toBeGreaterThan(70);
+  });
+
+  it("produces consistent >= 95 document parseability across exported PDF and DOCX for unsaved samples", async () => {
+    for (const sample of [SAMPLE_EXPERIENCED_RESUME, SAMPLE_FRESHER_RESUME]) {
+      const pdfBytes = await generatePdfBytes(sample, "traditional-ats");
+      const pdfParsed = await extractTextFromPdfBuffer(pdfBytes);
+      const docxBytes = await generateDocxBytes(sample, "traditional-ats");
+      const docxParsed = await mammoth.extractRawText({ buffer: Buffer.from(docxBytes) });
+
+      const report1 = analyzeResumeAts(sample, undefined, undefined, pdfParsed.text, docxParsed.value, {
+        pdf: pdfParsed.text.trim().length >= 30 ? "passed" : "failed",
+        docx: docxParsed.value.trim().length >= 30 ? "passed" : "failed",
+      });
+      const report2 = analyzeResumeAts(sample, undefined, undefined, pdfParsed.text, docxParsed.value, {
+        pdf: pdfParsed.text.trim().length >= 30 ? "passed" : "failed",
+        docx: docxParsed.value.trim().length >= 30 ? "passed" : "failed",
+      });
+
+      expect(report1.parseabilityDiagnostics.tableRiskDetected).toBe(false);
+      expect(report1.documentParseabilityScore).toBeGreaterThanOrEqual(95);
+      expect(report1.documentParseabilityScore).toBe(report2.documentParseabilityScore);
+    }
   });
 });

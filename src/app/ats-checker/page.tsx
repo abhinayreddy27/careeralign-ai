@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle2, Gauge } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, Gauge } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +95,35 @@ function AtsCheckerContent() {
     }
   };
 
+  const downloadReport = (format: "json" | "md") => {
+    if (!report) return;
+    const content =
+      format === "json"
+        ? JSON.stringify(report, null, 2)
+        : [
+            `# CareerAlign AI — ATS Compatibility Estimate`,
+            `Overall: ${report.overallScore}/100 | General Quality: ${report.generalQualityScore}/100 | Parseability: ${report.documentParseabilityScore}/100`,
+            `Length: ${report.resumeLengthAssessment}`,
+            ``,
+            `## Disclaimer`,
+            report.disclaimer,
+            ``,
+            `## Actionable Fixes`,
+            ...(report.actionableFixes?.map(
+              (f) => `- [${f.severity.toUpperCase()}] (${f.category}) ${f.title}: ${f.suggestion}`
+            ) || ["None"]),
+          ].join("\n");
+    const blob = new Blob([content], {
+      type: format === "json" ? "application/json" : "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ats-report.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AppShell title="ATS Compatibility Checker">
       <div className="space-y-6">
@@ -172,11 +201,23 @@ function AtsCheckerContent() {
           </Card>
 
           <Card className="lg:col-span-7">
-            <CardHeader>
-              <CardTitle>ATS Analysis Report</CardTitle>
-              <CardDescription>
-                Includes real exported PDF text extraction verification.
-              </CardDescription>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>ATS Analysis Report</CardTitle>
+                <CardDescription>
+                  Includes real exported PDF text extraction verification.
+                </CardDescription>
+              </div>
+              {report && (
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => downloadReport("json")}>
+                    <Download className="h-3.5 w-3.5" /> JSON
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => downloadReport("md")}>
+                    <Download className="h-3.5 w-3.5" /> MD
+                  </Button>
+                </div>
+              )}
             </CardHeader>
             <CardContent>
               {!report ? (
@@ -260,6 +301,36 @@ function AtsCheckerContent() {
                             </Badge>
                           ))}
                         </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Actionable Fixes */}
+                  {report.actionableFixes && report.actionableFixes.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-xs font-semibold uppercase text-[var(--muted-foreground)]">
+                        Severity-Ranked Fixes &amp; Bullet Diagnostics
+                      </div>
+                      <div className="space-y-1.5">
+                        {report.actionableFixes.map((fix, i) => (
+                          <div key={i} className="rounded-md border border-[var(--border)] p-2.5 text-xs flex items-start gap-2">
+                            <Badge
+                              variant={
+                                fix.severity === "critical"
+                                  ? "destructive"
+                                  : fix.severity === "warning"
+                                    ? "warning"
+                                    : "secondary"
+                              }
+                            >
+                              {fix.severity}
+                            </Badge>
+                            <div>
+                              <span className="font-medium">{fix.title}:</span>{" "}
+                              <span className="text-[var(--muted-foreground)]">{fix.suggestion}</span>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   )}

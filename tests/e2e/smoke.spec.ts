@@ -162,5 +162,25 @@ test.describe("CareerAlign AI End-to-End Audit", () => {
 
     await page.goto("/terms");
     await expect(page.getByText(/ATS Estimator Disclaimer/i)).toBeVisible();
+
+    // Smart Apply Studio full workflow + manifest.webmanifest
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+
+    await page.goto("/smart-apply");
+    await expect(page.getByRole("heading", { name: "Smart Apply Studio" })).toBeVisible();
+    await page
+      .locator("textarea")
+      .fill("Job Title: Senior Backend Engineer\nCompany: Acme Systems\nRequired: TypeScript, PostgreSQL, Docker");
+    await page.getByRole("button", { name: /Analyze JD, Tailor Truthfully/i }).click();
+    await expect(page.getByText(/Before ATS Est:/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /Download Complete Kit ZIP/i })).toBeVisible();
+
+    // Word Editor Find & Replace + Portfolio Builder theme selector
+    await page.goto("/word-editor");
+    await expect(page.getByRole("button", { name: "Replace All" })).toBeVisible();
+
+    await page.goto("/portfolio");
+    await expect(page.getByLabel("Select portfolio theme")).toBeVisible();
   });
 });

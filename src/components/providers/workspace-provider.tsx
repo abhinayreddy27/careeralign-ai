@@ -10,7 +10,12 @@ import {
   setWorkspaceUserScope,
   hydrateWorkspaceFromCloud,
 } from "@/lib/store/workspace-store";
-import { fetchAllCloudWorkspaceData } from "@/lib/store/supabase-sync";
+import {
+  fetchAllCloudWorkspaceData,
+  reportCloudSyncState,
+  subscribeCloudSyncState,
+  type CloudSyncState,
+} from "@/lib/store/supabase-sync";
 
 interface WorkspaceContextValue {
   ready: boolean;
@@ -19,6 +24,8 @@ interface WorkspaceContextValue {
   isSignedIn: boolean;
   workspaceEpoch: number;
   cloudSyncError: string | null;
+  syncState: CloudSyncState;
+  isOffline: boolean;
   pendingGuestDrafts: number;
   approveGuestMigration: () => void;
   dismissGuestMigration: () => void;
@@ -32,6 +39,8 @@ const WorkspaceContext = React.createContext<WorkspaceContextValue>({
   isSignedIn: false,
   workspaceEpoch: 0,
   cloudSyncError: null,
+  syncState: "idle",
+  isOffline: false,
   pendingGuestDrafts: 0,
   approveGuestMigration: () => {},
   dismissGuestMigration: () => {},
@@ -42,13 +51,54 @@ export function useWorkspace() {
   return React.useContext(WorkspaceContext);
 }
 
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getOfflineSnapshot() {
+  return typeof navigator !== "undefined" ? !navigator.onLine : false;
+}
+
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = React.useState(() => !createClient());
   const [userId, setUserId] = React.useState<string | null>(null);
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [workspaceEpoch, setWorkspaceEpoch] = React.useState(0);
   const [cloudSyncError, setCloudSyncError] = React.useState<string | null>(null);
+  const [syncState, setSyncState] = React.useState<CloudSyncState>("idle");
   const [pendingGuestDrafts, setPendingGuestDrafts] = React.useState(0);
+
+  const isOffline = React.useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOfflineSnapshot,
+    () => false
+  );
+
+  React.useEffect(() => {
+    const onOnline = () => {
+      if (userId) reportCloudSyncState("sync_pending");
+    };
+    const onOffline = () => {
+      reportCloudSyncState("saved_local");
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, [userId]);
+
+  React.useEffect(() => {
+    return subscribeCloudSyncState((state) => {
+      setSyncState(state);
+    });
+  }, []);
 
   const syncSeqRef = React.useRef(0);
   const activeUserRef = React.useRef<string | null | undefined>(undefined);
@@ -165,6 +215,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         isSignedIn: Boolean(userId),
         workspaceEpoch,
         cloudSyncError,
+        syncState,
+        isOffline,
         pendingGuestDrafts,
         approveGuestMigration,
         dismissGuestMigration,

@@ -36,6 +36,7 @@ const COMMAND_ITEMS = [
   { label: "Template Gallery", href: "/templates", icon: LayoutGrid, group: "Resumes" },
   { label: "Saved Resumes", href: "/saved-resumes", icon: FolderHeart, group: "Resumes" },
   { label: "Version History", href: "/version-history", icon: History, group: "Resumes" },
+  { label: "Smart Apply Studio", href: "/smart-apply", icon: Sparkles, group: "Analysis & AI" },
   { label: "Job Description Analyzer", href: "/jd-analyzer", icon: FileSearch, group: "Analysis & AI" },
   { label: "ATS Checker", href: "/ats-checker", icon: Gauge, group: "Analysis & AI" },
   { label: "AI Resume Optimizer", href: "/ai-optimizer", icon: Sparkles, group: "Analysis & AI" },

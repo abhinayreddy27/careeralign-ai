@@ -8,6 +8,7 @@ export async function extractTextFromPdfBuffer(
       data: bytes,
       useSystemFonts: true,
       disableFontFace: true,
+      verbosity: 0,
     }).promise;
     const pages: string[] = [];
     for (let i = 1; i <= doc.numPages; i++) {
@@ -18,14 +19,19 @@ export async function extractTextFromPdfBuffer(
         .join(" ");
       pages.push(pageText);
     }
-    return {
-      text: pages.join("\n").trim(),
-      numpages: doc.numPages,
-    };
+    const combined = pages.join("\n").trim();
+    if (combined.length >= 20) {
+      return {
+        text: combined,
+        numpages: doc.numPages,
+      };
+    }
   } catch {
-    const pdfParseModule = await import("pdf-parse/lib/pdf-parse.js");
-    const pdfParse = pdfParseModule.default ?? pdfParseModule;
-    const res = await pdfParse(Buffer.from(bytes));
-    return { text: res.text || "", numpages: res.numpages || 1 };
+    // Fall back to pdf-parse if pdfjs worker initialization fails in serverless environments
   }
+
+  const pdfParseModule = await import("pdf-parse/lib/pdf-parse.js");
+  const pdfParse = pdfParseModule.default ?? pdfParseModule;
+  const res = await pdfParse(Buffer.from(bytes));
+  return { text: (res.text || "").trim(), numpages: res.numpages || 1 };
 }

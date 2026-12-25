@@ -68,6 +68,7 @@ const NAV_GROUPS = [
   {
     title: "ATS & AI Optimization",
     items: [
+      { label: "Smart Apply Studio", href: "/smart-apply", icon: Sparkles },
       { label: "JD Analyzer", href: "/jd-analyzer", icon: FileSearch },
       { label: "ATS Checker", href: "/ats-checker", icon: Gauge },
       { label: "AI Optimizer", href: "/ai-optimizer", icon: Sparkles },
@@ -116,6 +117,8 @@ export function AppShell({
     isAdmin,
     isSignedIn,
     workspaceEpoch,
+    syncState,
+    isOffline,
     pendingGuestDrafts,
     approveGuestMigration,
     dismissGuestMigration,
@@ -265,6 +268,35 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2">
+            {mounted && (
+              <span
+                aria-live="polite"
+                className={cn(
+                  "hidden sm:inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                  isOffline || syncState === "saved_local"
+                    ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                    : syncState === "sync_failed" || syncState === "conflict_detected"
+                      ? "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-200"
+                      : syncState === "saving" || syncState === "sync_pending"
+                        ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-200"
+                        : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+                )}
+              >
+                {isOffline
+                  ? "Offline · Saved locally"
+                  : syncState === "saving"
+                    ? "Saving..."
+                    : syncState === "sync_failed"
+                      ? "Sync failed"
+                      : syncState === "conflict_detected"
+                        ? "Conflict detected"
+                        : syncState === "sync_pending"
+                          ? "Sync pending"
+                          : isSignedIn && syncState !== "saved_local"
+                            ? "Saved to cloud"
+                            : "Saved locally"}
+              </span>
+            )}
             <CommandSearch />
             {actions}
             {isSignedIn && (

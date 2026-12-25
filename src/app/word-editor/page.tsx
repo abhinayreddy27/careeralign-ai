@@ -28,10 +28,12 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { getActiveResume, saveResume, type StoredResume } from "@/lib/store/workspace-store";
 import { upsertResumeToCloud } from "@/lib/store/supabase-sync";
 import { generateHtmlDocument } from "@/lib/export/text-exporters";
+import { sanitizeRichTextHtml } from "@/lib/security/html-sanitize";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
 import { useWorkspace } from "@/components/providers/workspace-provider";
 
@@ -52,6 +54,8 @@ function WordEditorContent() {
   const [stored, setStored] = React.useState<StoredResume>(() => getActiveResume());
   const [fontSize, setFontSize] = React.useState("14px");
   const [lineSpacing, setLineSpacing] = React.useState("1.5");
+  const [findTerm, setFindTerm] = React.useState("");
+  const [replaceTerm, setReplaceTerm] = React.useState("");
 
   const editor = useEditor({
     extensions: [
@@ -73,7 +77,7 @@ function WordEditorContent() {
 
   const handleSave = async () => {
     if (!stored || !editor) return;
-    const html = editor.getHTML();
+    const html = sanitizeRichTextHtml(editor.getHTML());
     const updated = saveResume({
       ...stored,
       editorMode: "word",
@@ -263,6 +267,15 @@ function WordEditorContent() {
             <option value="1.75">Spacing 1.75</option>
           </Select>
 
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs"
+            onClick={() => editor?.chain().focus().setHorizontalRule().run()}
+          >
+            Page Break
+          </Button>
+
           <div className="ml-auto flex gap-1">
             <Button
               variant="ghost"
@@ -281,6 +294,45 @@ function WordEditorContent() {
               <Redo2 className="h-4 w-4" />
             </Button>
           </div>
+        </div>
+
+        {/* Find & Replace */}
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs">
+          <span className="font-medium text-[var(--muted-foreground)]">Find &amp; Replace:</span>
+          <Input
+            className="h-7 w-40 text-xs"
+            placeholder="Find text..."
+            value={findTerm}
+            onChange={(e) => setFindTerm(e.target.value)}
+            aria-label="Find text in rich text editor"
+          />
+          <Input
+            className="h-7 w-40 text-xs"
+            placeholder="Replace with..."
+            value={replaceTerm}
+            onChange={(e) => setReplaceTerm(e.target.value)}
+            aria-label="Replace text in rich text editor"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => {
+              if (!editor || !findTerm) return;
+              const current = editor.getHTML();
+              const escaped = findTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              const next = sanitizeRichTextHtml(current.replace(new RegExp(escaped, "g"), replaceTerm));
+              if (next === current) {
+                toast.info("No matching text found.");
+                return;
+              }
+              editor.commands.setContent(next);
+              toast.success(`Replaced occurrences of "${findTerm}".`);
+            }}
+          >
+            Replace All
+          </Button>
         </div>
 
         {/* Page Surface */}

@@ -218,6 +218,11 @@ export function clearAccountLocalData(scope: string): void {
   });
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isUuid(id: string | null | undefined): boolean {
+  return Boolean(id && UUID_RE.test(id));
+}
+
 export function migrateGuestDraftsToUser(userId: string): number {
   if (typeof window === "undefined" || !userId) return 0;
   const guestRaw = window.localStorage.getItem(scopedKey("resumes", "guest"));
@@ -227,7 +232,12 @@ export function migrateGuestDraftsToUser(userId: string): number {
     const userRaw = window.localStorage.getItem(scopedKey("resumes", userId));
     const userResumes = userRaw ? (JSON.parse(userRaw) as StoredResume[]) : [];
     const existingIds = new Set(userResumes.map((r) => r.id));
-    const toImport = guestResumes.filter((r) => !existingIds.has(r.id));
+    const toImport = guestResumes
+      .filter((r) => !r.deletedAt)
+      .map((r) => ({
+        ...r,
+        id: isUuid(r.id) && !existingIds.has(r.id) ? r.id : crypto.randomUUID(),
+      }));
     if (toImport.length === 0) return 0;
     window.localStorage.setItem(
       scopedKey("resumes", userId),

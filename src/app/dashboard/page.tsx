@@ -164,6 +164,17 @@ function DashboardContent() {
                 </div>
               </div>
             </Button>
+            <Link href="/smart-apply" className="block">
+              <Button variant="outline" className="w-full justify-start h-auto py-3">
+                <Sparkles className="h-4 w-4 text-[var(--primary)]" />
+                <div className="text-left">
+                  <div className="text-sm font-medium">Smart Apply Studio</div>
+                  <div className="text-xs text-[var(--muted-foreground)]">
+                    1-click JD match &amp; application kit ZIP
+                  </div>
+                </div>
+              </Button>
+            </Link>
             <Link href="/jd-analyzer" className="block">
               <Button variant="outline" className="w-full justify-start h-auto py-3">
                 <FileSearch className="h-4 w-4 text-[var(--primary)]" />

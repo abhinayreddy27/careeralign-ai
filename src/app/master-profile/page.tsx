@@ -87,14 +87,32 @@ function MasterProfileContent() {
     const saved = saveMasterProfile({
       ...profile,
       personalInfo: structuredClone(activeResume.data.personalInfo),
+      summary: activeResume.data.summary,
+      objective: activeResume.data.objective,
       education: structuredClone(activeResume.data.education),
       experience: structuredClone(activeResume.data.experience),
       internships: structuredClone(activeResume.data.internships),
       technicalSkills: structuredClone(activeResume.data.technicalSkills),
+      softSkills: [...activeResume.data.softSkills],
       certifications: structuredClone(activeResume.data.certifications),
       academicProjects: structuredClone(activeResume.data.academicProjects),
       personalProjects: structuredClone(activeResume.data.personalProjects),
       achievements: structuredClone(activeResume.data.achievements),
+      publications: structuredClone(activeResume.data.publications),
+      languages: structuredClone(activeResume.data.languages),
+      volunteering: structuredClone(activeResume.data.volunteering),
+      memberships: structuredClone(activeResume.data.memberships),
+      links: structuredClone(activeResume.data.links),
+      customSections: structuredClone(activeResume.data.customSections),
+      factSources: [
+        {
+          section: "full_resume_merge",
+          source: "resume_sync",
+          approvedAt: new Date().toISOString(),
+          note: `Approved sync from "${activeResume.title}"`,
+        },
+        ...(profile.factSources || []).slice(0, 19),
+      ],
     });
     setProfile(saved);
     const cloudRes = await upsertMasterProfileToCloud(saved);

@@ -2,19 +2,34 @@ import { z } from "zod";
 import {
   AchievementItemSchema,
   CertificationItemSchema,
+  CustomSectionSchema,
   EducationItemSchema,
   ExperienceItemSchema,
+  LanguageItemSchema,
+  LinkItemSchema,
+  MembershipItemSchema,
   PersonalInfoSchema,
   ProjectItemSchema,
+  PublicationItemSchema,
   ResumeData,
   SkillCategorySchema,
+  VolunteeringItemSchema,
 } from "./resume";
+
+export const FactSourceRecordSchema = z.object({
+  section: z.string(),
+  source: z.enum(["manual", "import", "resume_sync"]),
+  approvedAt: z.string(),
+  note: z.string().optional(),
+});
 
 export const MasterProfileSchema = z.object({
   id: z.string().default("master-profile-1"),
   version: z.number().int().default(1),
   updatedAt: z.string().default(() => new Date().toISOString()),
   personalInfo: PersonalInfoSchema.default({}),
+  summary: z.string().default(""),
+  objective: z.string().default(""),
   education: z.array(EducationItemSchema).default([]),
   experience: z.array(ExperienceItemSchema).default([]),
   internships: z.array(ExperienceItemSchema).default([]),
@@ -24,6 +39,13 @@ export const MasterProfileSchema = z.object({
   personalProjects: z.array(ProjectItemSchema).default([]),
   certifications: z.array(CertificationItemSchema).default([]),
   achievements: z.array(AchievementItemSchema).default([]),
+  publications: z.array(PublicationItemSchema).default([]),
+  languages: z.array(LanguageItemSchema).default([]),
+  volunteering: z.array(VolunteeringItemSchema).default([]),
+  memberships: z.array(MembershipItemSchema).default([]),
+  links: z.array(LinkItemSchema).default([]),
+  customSections: z.array(CustomSectionSchema).default([]),
+  factSources: z.array(FactSourceRecordSchema).default([]),
 });
 
 export type MasterProfile = z.infer<typeof MasterProfileSchema>;
@@ -41,6 +63,8 @@ export function applyMasterProfileToResume(
   return {
     ...target,
     personalInfo: structuredClone(profile.personalInfo),
+    summary: profile.summary || target.summary,
+    objective: profile.objective || target.objective,
     education: structuredClone(profile.education),
     experience: structuredClone(profile.experience),
     internships: structuredClone(profile.internships),
@@ -50,6 +74,12 @@ export function applyMasterProfileToResume(
     personalProjects: structuredClone(profile.personalProjects),
     certifications: structuredClone(profile.certifications),
     achievements: structuredClone(profile.achievements),
+    publications: structuredClone(profile.publications),
+    languages: structuredClone(profile.languages),
+    volunteering: structuredClone(profile.volunteering),
+    memberships: structuredClone(profile.memberships),
+    links: structuredClone(profile.links),
+    customSections: structuredClone(profile.customSections),
   };
 }
 
@@ -92,6 +122,20 @@ export function detectMasterProfileChanges(
       field: "Certifications",
       currentValue: `${current.certifications.length} verified entries`,
       proposedValue: `${candidate.certifications.length} entries`,
+    });
+  }
+  if (current.publications.length !== candidate.publications.length) {
+    changes.push({
+      field: "Publications",
+      currentValue: `${current.publications.length} verified entries`,
+      proposedValue: `${candidate.publications.length} entries`,
+    });
+  }
+  if (current.languages.length !== candidate.languages.length) {
+    changes.push({
+      field: "Languages",
+      currentValue: `${current.languages.length} verified entries`,
+      proposedValue: `${candidate.languages.length} entries`,
     });
   }
 

@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Download, Globe } from "lucide-react";
+import { Download, Globe, Printer } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getActiveResume, type StoredResume } from "@/lib/store/workspace-store";
 import { generateHtmlDocument } from "@/lib/export/text-exporters";
@@ -24,6 +25,7 @@ export default function PortfolioBuilderPage() {
 
 function PortfolioContent() {
   const [resume] = React.useState<StoredResume>(() => getActiveResume());
+  const [themeVariant, setThemeVariant] = React.useState<"navy" | "editorial" | "developer">("navy");
 
   const p = resume.data.personalInfo;
   const projects = [...resume.data.personalProjects, ...resume.data.academicProjects];
@@ -34,7 +36,7 @@ function PortfolioContent() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "portfolio.html";
+    a.download = `portfolio-${themeVariant}.html`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -43,13 +45,40 @@ function PortfolioContent() {
     <AppShell
       title="Portfolio Builder"
       actions={
-        <Button size="sm" onClick={handleDownloadHtml}>
-          <Download className="h-4 w-4" /> Export Static HTML
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            className="h-8 w-40 text-xs"
+            value={themeVariant}
+            onChange={(e) => setThemeVariant(e.target.value as "navy" | "editorial" | "developer")}
+            aria-label="Select portfolio theme"
+          >
+            <option value="navy">Theme: Minimal Navy</option>
+            <option value="editorial">Theme: Slate Editorial</option>
+            <option value="developer">Theme: Dark Developer</option>
+          </Select>
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Printer className="h-4 w-4" /> Print
+          </Button>
+          <Button size="sm" onClick={handleDownloadHtml}>
+            <Download className="h-4 w-4" /> Export Static HTML
+          </Button>
+        </div>
       }
     >
       <div className="space-y-6 max-w-4xl">
-        <Card>
+        <div className="no-print rounded-md border border-[var(--border)] bg-[var(--secondary)] px-3 py-2 text-xs text-[var(--muted-foreground)]">
+          Privacy Notice: Your portfolio is private and generated locally. Exporting static HTML
+          never publishes your personal details online automatically.
+        </div>
+        <Card
+          className={
+            themeVariant === "developer"
+              ? "bg-slate-950 text-slate-100 border-slate-800"
+              : themeVariant === "editorial"
+                ? "border-slate-300 dark:border-slate-700"
+                : "border-blue-200 dark:border-blue-900"
+          }
+        >
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>

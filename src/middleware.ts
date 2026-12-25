@@ -11,6 +11,7 @@ const PROTECTED_PREFIXES = [
   "/version-history",
   "/jd-analyzer",
   "/ats-checker",
+  "/smart-apply",
   "/ai-optimizer",
   "/cover-letter",
   "/interview-prep",

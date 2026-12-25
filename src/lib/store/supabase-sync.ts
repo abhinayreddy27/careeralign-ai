@@ -2,19 +2,49 @@
 
 import { createClient } from "@/lib/supabase/client";
 import type { MasterProfile } from "@/lib/schema/master-profile";
-import type {
-  StoredAtsHistory,
-  StoredCoverLetter,
-  StoredInterviewSession,
-  StoredJobApplication,
-  StoredLatexProject,
-  StoredResume,
-  StoredResumeVersion,
+import {
+  isUuid,
+  listResumes,
+  type StoredAtsHistory,
+  type StoredCoverLetter,
+  type StoredInterviewSession,
+  type StoredJobApplication,
+  type StoredLatexProject,
+  type StoredResume,
+  type StoredResumeVersion,
 } from "./workspace-store";
 
 export type CloudResult<T = void> =
   | { ok: true; data: T }
   | { ok: false; error: string };
+
+export type CloudSyncState =
+  | "idle"
+  | "saving"
+  | "saved_cloud"
+  | "saved_local"
+  | "sync_pending"
+  | "sync_failed"
+  | "conflict_detected";
+
+type SyncListener = (state: CloudSyncState, detail?: string) => void;
+const syncListeners = new Set<SyncListener>();
+let lastSyncState: CloudSyncState = "idle";
+let lastSyncDetail: string | undefined;
+
+export function subscribeCloudSyncState(listener: SyncListener): () => void {
+  syncListeners.add(listener);
+  listener(lastSyncState, lastSyncDetail);
+  return () => {
+    syncListeners.delete(listener);
+  };
+}
+
+export function reportCloudSyncState(state: CloudSyncState, detail?: string): void {
+  lastSyncState = state;
+  lastSyncDetail = detail;
+  syncListeners.forEach((fn) => fn(state, detail));
+}
 
 async function getClientAndUser() {
   const supabase = createClient();
@@ -25,6 +55,51 @@ async function getClientAndUser() {
   } = await supabase.auth.getUser();
   if (error || !user) return { supabase, user: null };
   return { supabase, user };
+}
+
+/**
+ * Guarantees parent resume row exists in `public.resumes` before inserting or
+ * updating any dependent record (`ats_analyses`, `resume_versions`,
+ * `job_applications`, `cover_letters`, `interview_sessions`, `latex_projects`).
+ */
+async function ensureResumePersistedToCloud(
+  supabase: NonNullable<ReturnType<typeof createClient>>,
+  userId: string,
+  resumeId?: string | null
+): Promise<{ validResumeId: string | null; error?: string }> {
+  if (!resumeId || !isUuid(resumeId)) {
+    return { validResumeId: null };
+  }
+
+  const localMatch = listResumes(true).find((r) => r.id === resumeId);
+  if (localMatch) {
+    const { error } = await supabase.from("resumes").upsert({
+      id: localMatch.id,
+      user_id: userId,
+      title: localMatch.title,
+      template_id: localMatch.templateId,
+      editor_mode: localMatch.editorMode,
+      is_fresher_mode: localMatch.data.fresherMode,
+      completeness_score: localMatch.completenessScore,
+      data: localMatch.data,
+      rich_text_html: localMatch.richTextHtml ?? null,
+      deleted_at: localMatch.deletedAt ?? null,
+      updated_at: localMatch.updatedAt,
+    });
+    if (error) {
+      return { validResumeId: null, error: error.message };
+    }
+    return { validResumeId: localMatch.id };
+  }
+
+  const { data: existing } = await supabase
+    .from("resumes")
+    .select("id")
+    .eq("id", resumeId)
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  return { validResumeId: existing?.id ?? null };
 }
 
 export async function fetchAllCloudWorkspaceData(): Promise<
@@ -67,6 +142,7 @@ export async function fetchAllCloudWorkspaceData(): Promise<
     lpRes.error ||
     lpfRes.error;
   if (firstErr) {
+    reportCloudSyncState("sync_failed", firstErr.message);
     return { ok: false, error: firstErr.message };
   }
 
@@ -102,6 +178,8 @@ export async function fetchAllCloudWorkspaceData(): Promise<
     applicationDate: a.application_date || "",
     resumeId: a.resume_id || "",
     resumeTitle: resumes.find((r) => r.id === a.resume_id)?.title || "Resume",
+    interviewDate: a.interview_date ? String(a.interview_date).slice(0, 10) : undefined,
+    followUpDate: a.follow_up_date || undefined,
     notes: a.notes || "",
     status: a.status,
     updatedAt: a.updated_at,
@@ -152,6 +230,7 @@ export async function fetchAllCloudWorkspaceData(): Promise<
     updatedAt: p.updated_at,
   }));
 
+  reportCloudSyncState("saved_cloud");
   return {
     ok: true,
     data: {
@@ -169,7 +248,11 @@ export async function fetchAllCloudWorkspaceData(): Promise<
 
 export async function upsertResumeToCloud(resume: StoredResume): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
   const { error } = await supabase.from("resumes").upsert({
     id: resume.id,
     user_id: user.id,
@@ -183,117 +266,211 @@ export async function upsertResumeToCloud(resume: StoredResume): Promise<CloudRe
     deleted_at: resume.deletedAt ?? null,
     updated_at: resume.updatedAt,
   });
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function softDeleteResumeInCloud(id: string, deletedAt: string | null): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
   const { error } = await supabase
     .from("resumes")
     .update({ deleted_at: deletedAt })
     .eq("id", id)
     .eq("user_id", user.id);
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function permanentlyDeleteResumeInCloud(id: string): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
   const { error } = await supabase
     .from("resumes")
     .delete()
     .eq("id", id)
     .eq("user_id", user.id);
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function upsertVersionToCloud(version: StoredResumeVersion): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
+  const ensured = await ensureResumePersistedToCloud(supabase, user.id, version.resumeId);
+  if (ensured.error || !ensured.validResumeId) {
+    const msg = ensured.error || "Parent resume could not be persisted before saving version.";
+    reportCloudSyncState("sync_failed", msg);
+    return { ok: false, error: msg };
+  }
   const { error } = await supabase.from("resume_versions").upsert({
     id: version.id,
-    resume_id: version.resumeId,
+    resume_id: ensured.validResumeId,
     user_id: user.id,
     version_number: version.versionNumber,
     label: version.label,
     template_id: version.templateId,
     data: version.data,
   });
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function upsertMasterProfileToCloud(profile: MasterProfile): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
   const { error } = await supabase.from("master_profiles").upsert({
     user_id: user.id,
     version: profile.version,
     data: profile,
   });
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function upsertJobApplicationToCloud(app: StoredJobApplication): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
+  const ensured = await ensureResumePersistedToCloud(supabase, user.id, app.resumeId);
+  if (ensured.error) {
+    reportCloudSyncState("sync_failed", ensured.error);
+    return { ok: false, error: ensured.error };
+  }
   const { error } = await supabase.from("job_applications").upsert({
     id: app.id,
     user_id: user.id,
-    resume_id: app.resumeId || null,
+    resume_id: ensured.validResumeId,
     company: app.company,
     job_title: app.jobTitle,
     job_description: app.jobDescription,
     application_url: app.applicationUrl,
     application_date: app.applicationDate || null,
+    interview_date: app.interviewDate || null,
+    follow_up_date: app.followUpDate || null,
     notes: app.notes,
     status: app.status,
   });
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function deleteJobApplicationInCloud(id: string): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
   if (!supabase || !user) return { ok: true, data: undefined };
+  reportCloudSyncState("saving");
   const { error } = await supabase
     .from("job_applications")
     .delete()
     .eq("id", id)
     .eq("user_id", user.id);
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function upsertCoverLetterToCloud(letter: StoredCoverLetter): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
+  const ensured = await ensureResumePersistedToCloud(supabase, user.id, letter.resumeId);
+  if (ensured.error) {
+    reportCloudSyncState("sync_failed", ensured.error);
+    return { ok: false, error: ensured.error };
+  }
   const { error } = await supabase.from("cover_letters").upsert({
     id: letter.id,
     user_id: user.id,
+    resume_id: ensured.validResumeId,
     company_name: letter.companyName,
     job_title: letter.jobTitle,
     hiring_manager: letter.hiringManager,
     tone: letter.tone,
     content: letter.content,
   });
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function deleteCoverLetterInCloud(id: string): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
   if (!supabase || !user) return { ok: true, data: undefined };
+  reportCloudSyncState("saving");
   const { error } = await supabase
     .from("cover_letters")
     .delete()
     .eq("id", id)
     .eq("user_id", user.id);
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function upsertInterviewSessionToCloud(
   session: StoredInterviewSession
 ): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
   const { error } = await supabase.from("interview_sessions").upsert({
     id: session.id,
     user_id: user.id,
@@ -301,18 +478,29 @@ export async function upsertInterviewSessionToCloud(
     questions: session.questions,
     notes: session.notes,
   });
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function deleteInterviewSessionInCloud(id: string): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
   if (!supabase || !user) return { ok: true, data: undefined };
+  reportCloudSyncState("saving");
   const { error } = await supabase
     .from("interview_sessions")
     .delete()
     .eq("id", id)
     .eq("user_id", user.id);
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function recordAtsAnalysisInCloud(
@@ -321,18 +509,32 @@ export async function recordAtsAnalysisInCloud(
   resumeId?: string
 ): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
+  const ensured = await ensureResumePersistedToCloud(supabase, user.id, resumeId);
+  if (ensured.error) {
+    reportCloudSyncState("sync_failed", ensured.error);
+    return { ok: false, error: ensured.error };
+  }
   const { error } = await supabase.from("ats_analyses").insert({
     id: entry.id,
     user_id: user.id,
-    resume_id: resumeId || null,
+    resume_id: ensured.validResumeId,
     overall_score: entry.overallScore,
     general_quality_score: entry.generalQualityScore,
     weights: report.weights ?? {},
     category_scores: report.categoryScores ?? {},
     report,
   });
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
 
 export async function upsertLatexProjectToCloud(project: {
@@ -344,7 +546,11 @@ export async function upsertLatexProjectToCloud(project: {
   lastCompileLog?: string;
 }): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
-  if (!supabase || !user) return { ok: true, data: undefined };
+  if (!supabase || !user) {
+    reportCloudSyncState("saved_local");
+    return { ok: true, data: undefined };
+  }
+  reportCloudSyncState("saving");
   const { error: projErr } = await supabase.from("latex_projects").upsert({
     id: project.id,
     user_id: user.id,
@@ -353,7 +559,10 @@ export async function upsertLatexProjectToCloud(project: {
     last_compile_status: project.lastCompileStatus ?? null,
     last_compile_log: project.lastCompileLog ?? null,
   });
-  if (projErr) return { ok: false, error: projErr.message };
+  if (projErr) {
+    reportCloudSyncState("sync_failed", projErr.message);
+    return { ok: false, error: projErr.message };
+  }
 
   for (const f of project.files) {
     const { error: fileErr } = await supabase.from("latex_project_files").upsert(
@@ -365,18 +574,28 @@ export async function upsertLatexProjectToCloud(project: {
       },
       { onConflict: "project_id,file_path" }
     );
-    if (fileErr) return { ok: false, error: fileErr.message };
+    if (fileErr) {
+      reportCloudSyncState("sync_failed", fileErr.message);
+      return { ok: false, error: fileErr.message };
+    }
   }
+  reportCloudSyncState("saved_cloud");
   return { ok: true, data: undefined };
 }
 
 export async function deleteLatexProjectInCloud(id: string): Promise<CloudResult> {
   const { supabase, user } = await getClientAndUser();
   if (!supabase || !user) return { ok: true, data: undefined };
+  reportCloudSyncState("saving");
   const { error } = await supabase
     .from("latex_projects")
     .delete()
     .eq("id", id)
     .eq("user_id", user.id);
-  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
+  if (error) {
+    reportCloudSyncState("sync_failed", error.message);
+    return { ok: false, error: error.message };
+  }
+  reportCloudSyncState("saved_cloud");
+  return { ok: true, data: undefined };
 }
