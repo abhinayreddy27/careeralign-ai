@@ -108,6 +108,7 @@ function MasterProfileContent() {
         {
           section: "full_resume_merge",
           source: "resume_sync",
+          verificationStatus: "confirmed",
           approvedAt: new Date().toISOString(),
           note: `Approved sync from "${activeResume.title}"`,
         },
@@ -189,6 +190,94 @@ function MasterProfileContent() {
           </Card>
 
           <div className="lg:col-span-5 space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-sm">Career Preferences &amp; Eligibility</CardTitle>
+                <CardDescription>
+                  Used honestly by the Application Readiness Checker before tailoring.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="space-y-1">
+                  <Label className="text-xs">Work Authorization / Visa Status</Label>
+                  <Input
+                    placeholder="e.g., Authorized to work in India / US Citizen"
+                    value={profile.careerPreferences?.workAuthorization ?? ""}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        careerPreferences: {
+                          ...profile.careerPreferences,
+                          workAuthorization: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Preferred Locations (comma-separated)</Label>
+                  <Input
+                    placeholder="Bengaluru, Hyderabad, Remote"
+                    value={(profile.careerPreferences?.preferredLocations || []).join(", ")}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        careerPreferences: {
+                          ...profile.careerPreferences,
+                          preferredLocations: e.target.value
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                        },
+                      })
+                    }
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Active Backlogs</Label>
+                    <select
+                      className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-2 text-xs"
+                      value={profile.careerPreferences?.activeBacklogs ?? "not_applicable"}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          careerPreferences: {
+                            ...profile.careerPreferences,
+                            activeBacklogs: e.target.value as "none" | "has_backlogs" | "not_applicable",
+                          },
+                        })
+                      }
+                    >
+                      <option value="not_applicable">Not Applicable</option>
+                      <option value="none">No Active Backlogs</option>
+                      <option value="has_backlogs">Has Active Backlogs</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Work Arrangement</Label>
+                    <select
+                      className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-2 text-xs"
+                      value={profile.careerPreferences?.workArrangement ?? "any"}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          careerPreferences: {
+                            ...profile.careerPreferences,
+                            workArrangement: e.target.value as "any" | "remote" | "hybrid" | "onsite",
+                          },
+                        })
+                      }
+                    >
+                      <option value="any">Any</option>
+                      <option value="remote">Remote</option>
+                      <option value="hybrid">Hybrid</option>
+                      <option value="onsite">On-site</option>
+                    </select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm">Approval Gate: Sync from Active Resume</CardTitle>

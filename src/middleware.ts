@@ -17,6 +17,7 @@ const PROTECTED_PREFIXES = [
   "/interview-prep",
   "/linkedin-optimizer",
   "/job-tracker",
+  "/rejection-intelligence",
   "/master-profile",
   "/career-toolkit",
   "/portfolio",

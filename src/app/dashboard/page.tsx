@@ -24,6 +24,7 @@ import {
   listAtsHistory,
   listCoverLetters,
   listInterviewSessions,
+  listRejectionRecords,
   listResumes,
   saveResume,
   setActiveResumeId,
@@ -33,6 +34,7 @@ import {
   type StoredJobApplication,
   type StoredResume,
 } from "@/lib/store/workspace-store";
+import { computeApplicationFunnel } from "@/lib/career/v4-engines";
 import { createEmptyResume } from "@/lib/schema/resume";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
 import { useWorkspace } from "@/components/providers/workspace-provider";
@@ -56,8 +58,10 @@ function DashboardContent() {
   const [resumes] = React.useState<StoredResume[]>(() => listResumes());
   const [atsHistory] = React.useState<StoredAtsHistory[]>(() => listAtsHistory());
   const [applications] = React.useState<StoredJobApplication[]>(() => listApplications());
+  const [rejections] = React.useState(() => listRejectionRecords());
   const [coverLetters] = React.useState<StoredCoverLetter[]>(() => listCoverLetters());
   const [interviews] = React.useState<StoredInterviewSession[]>(() => listInterviewSessions());
+  const funnel = computeApplicationFunnel(applications, rejections);
 
   const handleCreateResume = (fresherMode: boolean) => {
     const now = new Date().toISOString();
@@ -141,6 +145,38 @@ function DashboardContent() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Career Readiness Funnel */}
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+            <div>
+              <CardTitle>Career Application Funnel</CardTitle>
+              <CardDescription>
+                Real conversion rates computed strictly from your logged applications and outcome records.
+              </CardDescription>
+            </div>
+            <Link href="/rejection-intelligence">
+              <Button variant="outline" size="sm">
+                Rejection Intelligence ({rejections.length})
+              </Button>
+            </Link>
+          </CardHeader>
+          <CardContent className="grid gap-3 grid-cols-2 sm:grid-cols-5 text-xs">
+            {[
+              { label: "Applications", count: funnel.applications, sub: "Logged" },
+              { label: "Shortlists", count: funnel.shortlists, sub: funnel.shortlistRatePct !== null ? `${funnel.shortlistRatePct}% rate` : "No data" },
+              { label: "Assessments", count: funnel.assessments, sub: "Recorded" },
+              { label: "Interviews", count: funnel.interviews, sub: funnel.interviewRatePct !== null ? `${funnel.interviewRatePct}% rate` : "No data" },
+              { label: "Offers", count: funnel.offers, sub: funnel.offerRatePct !== null ? `${funnel.offerRatePct}% rate` : "No data" },
+            ].map((stage) => (
+              <div key={stage.label} className="rounded-md border border-[var(--border)] p-3">
+                <div className="text-[var(--muted-foreground)]">{stage.label}</div>
+                <div className="text-xl font-bold mt-0.5">{stage.count}</div>
+                <div className="text-[11px] text-[var(--muted-foreground)]">{stage.sub}</div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
 
         {/* Quick Actions */}
         <Card>

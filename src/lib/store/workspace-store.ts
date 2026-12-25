@@ -76,16 +76,44 @@ export interface StoredJobApplication {
   coverLetterId?: string;
   interviewDate?: string;
   followUpDate?: string;
+  atsScore?: number;
+  channel?: string;
+  readinessState?: string;
   notes: string;
   status:
     | "interested"
     | "preparing"
     | "applied"
+    | "screening"
     | "interview_scheduled"
     | "offer_received"
     | "rejected"
     | "withdrawn";
   updatedAt: string;
+}
+
+export interface StoredRejectionRecord {
+  id: string;
+  employer: string;
+  jobTitle: string;
+  applicationDate: string;
+  rejectionDate: string;
+  stage:
+    | "no_response"
+    | "rejected_before_interview"
+    | "assessment_invitation"
+    | "assessment_unsuccessful"
+    | "interview_invitation"
+    | "interview_unsuccessful"
+    | "offer"
+    | "withdrawn";
+  explicitReason: string;
+  isGenericTemplate: boolean;
+  missingSkills: string[];
+  channel: string;
+  resumeTitle: string;
+  notes: string;
+  createdAt: string;
 }
 
 export interface StoredCoverLetter {
@@ -142,6 +170,7 @@ const BASE_KEYS = {
   crashDrafts: "crash_drafts_v1",
   latexHistory: "latex_history_v1",
   latexProjects: "latex_projects_v1",
+  rejections: "rejection_records_v1",
 } as const;
 
 let activeUserScope = "guest";
@@ -567,4 +596,12 @@ export function saveLatexProject(project: StoredLatexProject): StoredLatexProjec
 export function deleteLatexProject(id: string): void {
   const all = listLatexProjects().filter((p) => p.id !== id);
   writeStorage(KEYS.latexProjects, all);
+}
+
+export function listRejectionRecords(): StoredRejectionRecord[] {
+  return readStorage<StoredRejectionRecord[]>(KEYS.rejections, []);
+}
+
+export function saveRejectionRecords(records: StoredRejectionRecord[]): void {
+  writeStorage(KEYS.rejections, records);
 }

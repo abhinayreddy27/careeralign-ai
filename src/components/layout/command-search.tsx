@@ -47,6 +47,7 @@ const COMMAND_ITEMS = [
   { label: "Interview Preparation", href: "/interview-prep", icon: MessageSquare, group: "Career Tools" },
   { label: "LinkedIn Optimizer", href: "/linkedin-optimizer", icon: Linkedin, group: "Career Tools" },
   { label: "Job Application Tracker", href: "/job-tracker", icon: Briefcase, group: "Career Tools" },
+  { label: "Rejection Intelligence", href: "/rejection-intelligence", icon: ShieldAlert, group: "Career Tools" },
   { label: "Profile", href: "/profile", icon: User, group: "Account" },
   { label: "Settings", href: "/settings", icon: Settings, group: "Account" },
   { label: "Pricing", href: "/pricing", icon: CreditCard, group: "Account" },

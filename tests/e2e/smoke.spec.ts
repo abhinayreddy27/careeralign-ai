@@ -173,8 +173,24 @@ test.describe("CareerAlign AI End-to-End Audit", () => {
       .locator("textarea")
       .fill("Job Title: Senior Backend Engineer\nCompany: Acme Systems\nRequired: TypeScript, PostgreSQL, Docker");
     await page.getByRole("button", { name: /Analyze JD, Tailor Truthfully/i }).click();
-    await expect(page.getByText(/Before ATS Est:/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Application Readiness Checker")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Final Application Readiness/i)).toBeVisible();
+    await expect(page.getByText(/Candidate-Side Recruiter Review/i)).toBeVisible();
     await expect(page.getByRole("button", { name: /Download Complete Kit ZIP/i })).toBeVisible();
+
+    // Rejection Intelligence Center
+    await page.goto("/rejection-intelligence");
+    await expect(page.getByRole("heading", { name: "Rejection Intelligence Center" })).toBeVisible();
+    await page
+      .locator("textarea")
+      .fill("Thank you for applying to the Backend Engineer position at Horizon Labs. Due to high volume of applications, we moved forward with other candidates.");
+    await page.getByRole("button", { name: /Extract Employer, Role & Stage/i }).click();
+    await page.getByRole("button", { name: /Record Outcome in Learning Loop/i }).click();
+    await expect(page.getByText(/Horizon Labs — Backend Engineer/i)).toBeVisible();
+
+    // Dashboard Career Application Funnel
+    await page.goto("/dashboard");
+    await expect(page.getByText("Career Application Funnel")).toBeVisible();
 
     // Word Editor Find & Replace + Portfolio Builder theme selector
     await page.goto("/word-editor");

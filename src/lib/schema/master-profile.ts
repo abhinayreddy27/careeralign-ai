@@ -19,8 +19,27 @@ import {
 export const FactSourceRecordSchema = z.object({
   section: z.string(),
   source: z.enum(["manual", "import", "resume_sync"]),
+  verificationStatus: z
+    .enum(["confirmed", "imported", "ai_extracted", "missing"])
+    .default("confirmed"),
   approvedAt: z.string(),
   note: z.string().optional(),
+});
+
+export const CareerPreferencesSchema = z.object({
+  targetRoles: z.array(z.string()).default([]),
+  targetIndustries: z.array(z.string()).default([]),
+  preferredLocations: z.array(z.string()).default([]),
+  workArrangement: z
+    .enum(["any", "remote", "hybrid", "onsite"])
+    .default("any"),
+  workAuthorization: z.string().default(""),
+  gradingSystem: z
+    .enum(["10-point-cgpa", "4-point-gpa", "percentage", "other"])
+    .default("10-point-cgpa"),
+  activeBacklogs: z
+    .enum(["none", "has_backlogs", "not_applicable"])
+    .default("not_applicable"),
 });
 
 export const MasterProfileSchema = z.object({
@@ -45,10 +64,12 @@ export const MasterProfileSchema = z.object({
   memberships: z.array(MembershipItemSchema).default([]),
   links: z.array(LinkItemSchema).default([]),
   customSections: z.array(CustomSectionSchema).default([]),
+  careerPreferences: CareerPreferencesSchema.default({}),
   factSources: z.array(FactSourceRecordSchema).default([]),
 });
 
 export type MasterProfile = z.infer<typeof MasterProfileSchema>;
+export type CareerPreferences = z.infer<typeof CareerPreferencesSchema>;
 
 export interface ProfileFactChange {
   field: string;

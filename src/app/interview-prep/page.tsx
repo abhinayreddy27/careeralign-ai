@@ -43,12 +43,14 @@ function InterviewPrepContent() {
   const [questions, setQuestions] = React.useState<StoredInterviewSession["questions"]>([]);
   const [notes, setNotes] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [mockAnswer, setMockAnswer] = React.useState("");
+  const [mockFeedback, setMockFeedback] = React.useState("");
   const [sessions, setSessions] = React.useState<StoredInterviewSession[]>(() => listInterviewSessions());
 
   const handleGenerate = async () => {
     setLoading(true);
+    const active = getActiveResume();
     try {
-      const active = getActiveResume();
       const res = await fetch("/api/ai/career", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -61,7 +63,29 @@ function InterviewPrepContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json.error || "Failed to generate interview questions.");
+        // Deterministic fallback grounded in candidate resume when AI quota/key is unavailable
+        const proj = active.data.personalProjects[0] || active.data.academicProjects[0];
+        const skillSample = active.data.technicalSkills[0]?.items.slice(0, 3).join(", ") || "your core tools";
+        setQuestions([
+          {
+            category: focus === "sql" ? "SQL & Data" : focus === "coding" ? "Coding Exercise" : "Resume Deep-Dive",
+            question:
+              focus === "sql"
+                ? "Write a SQL query to find duplicate records or compute top-N items per group using window functions."
+                : focus === "coding"
+                  ? `Implement and test an algorithm using ${skillSample} with clear time/space complexity analysis.`
+                  : `Walk through ${proj ? proj.title : "your most impactful project"} and explain one hard engineering trade-off you solved.`,
+            framework: "State Context -> Trade-offs Evaluated -> Implementation -> Verified Outcome.",
+            starTip: "Describe only real work you built; state exact tests or metrics you observed.",
+          },
+          {
+            category: "Behavioral (STAR)",
+            question: "Tell me about a time a deadline or requirement changed mid-project and how you adapted.",
+            framework: "Situation (1 sentence) -> Task -> Action you owned -> Outcome & lesson.",
+            starTip: "Keep Situation concise (< 20% of your answer) and emphasize your concrete actions.",
+          },
+        ]);
+        toast.info(json.error ? `AI unavailable (${json.error}); loaded deterministic practice questions.` : "Loaded deterministic practice questions.");
         return;
       }
       setQuestions(json.questions || []);
@@ -71,6 +95,29 @@ function InterviewPrepContent() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const evaluateMockAnswer = () => {
+    const words = mockAnswer.trim().split(/\s+/).filter(Boolean).length;
+    if (words < 10) {
+      setMockFeedback("Answer is too short (< 10 words). Expand using Situation, Task, Action, and Result.");
+      return;
+    }
+    const tips: string[] = [];
+    if (!/\b(i built|i designed|i implemented|i led|i fixed|i analyzed|i created)\b/i.test(mockAnswer)) {
+      tips.push("Use first-person action verbs ('I built...', 'I analyzed...') so your personal ownership is clear.");
+    }
+    if (!/\d+/.test(mockAnswer)) {
+      tips.push("If you know a real scale, duration, or test metric, include it; otherwise describe observable outcome.");
+    }
+    if (words > 220) {
+      tips.push(`Answer length is ${words} words; tighten to ~120–180 words for a crisp 60–90s response.`);
+    }
+    setMockFeedback(
+      tips.length === 0
+        ? `Solid structure (${words} words): clear personal ownership, grounded action, and concise length.`
+        : `Feedback (${words} words): ${tips.join(" ")}`
+    );
   };
 
   const handleSaveSession = async () => {
@@ -116,6 +163,8 @@ function InterviewPrepContent() {
                 <option value="technical">Technical</option>
                 <option value="project">Resume &amp; Project Deep-Dive</option>
                 <option value="behavioral">Behavioral (STAR)</option>
+                <option value="coding">Coding Exercises</option>
+                <option value="sql">SQL &amp; Query Practice</option>
               </Select>
             </div>
             <div className="space-y-1">
@@ -161,6 +210,26 @@ function InterviewPrepContent() {
                   </div>
                 ))
               )}
+
+              <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                <Label className="text-xs">Mock Text Interview Practice</Label>
+                <Textarea
+                  rows={3}
+                  value={mockAnswer}
+                  onChange={(e) => setMockAnswer(e.target.value)}
+                  placeholder="Write your practice answer using Situation -> Task -> Action -> Result..."
+                />
+                <div className="flex items-center gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={evaluateMockAnswer}>
+                    Check Answer Clarity &amp; STAR Structure
+                  </Button>
+                </div>
+                {mockFeedback && (
+                  <p className="text-xs rounded border border-[var(--border)] bg-[var(--secondary)] p-2">
+                    {mockFeedback}
+                  </p>
+                )}
+              </div>
 
               <div className="space-y-1">
                 <Label className="text-xs">Personal Practice Notes</Label>

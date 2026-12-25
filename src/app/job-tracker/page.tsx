@@ -27,6 +27,7 @@ const STATUSES: Array<{ value: StoredJobApplication["status"]; label: string }> 
   { value: "interested", label: "Interested" },
   { value: "preparing", label: "Preparing" },
   { value: "applied", label: "Applied" },
+  { value: "screening", label: "Screening" },
   { value: "interview_scheduled", label: "Interview Scheduled" },
   { value: "offer_received", label: "Offer Received" },
   { value: "rejected", label: "Rejected" },

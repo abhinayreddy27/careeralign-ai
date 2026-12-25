@@ -84,6 +84,7 @@ const NAV_GROUPS = [
       { label: "Interview Prep", href: "/interview-prep", icon: MessageSquare },
       { label: "LinkedIn Optimizer", href: "/linkedin-optimizer", icon: Linkedin },
       { label: "Job Tracker", href: "/job-tracker", icon: Briefcase },
+      { label: "Rejection Intelligence", href: "/rejection-intelligence", icon: ShieldAlert },
     ],
   },
   {
