@@ -23,8 +23,8 @@ CareerAlign AI V4 (`https://careeralign-ai-ten.vercel.app/`) has completed the F
 - Privacy-Preserving Feedback & PII Redaction (`/help`, `/api/feedback`): **PASS**
 - Account Isolation, Cloud Sync & Backup Export (`GET /api/account/export`): **PASS**
 - Smart Apply Studio, 18 Resume Templates, Word Editor & LaTeX Studio: **PASS**
-- Live Public & Auth-Guard Brave Browser Audit (`75dcb43`): **PASS**
-- Authenticated Live Brave Workflow (`75dcb43`): **NOT TESTED** (pending active Supabase session / credentials on production; unauthenticated guards + earlier `02d051d` two-account Chrome isolation verified)
+- Live Public & Auth-Guard Brave Browser Audit (`75dcb43` / `8043a2b`): **PASS**
+- Live Authenticated Chrome Audit (`8043a2b`: Smart Apply `REST` parity, PDF/DOCX extraction, `/api/feedback` PII redaction, `/api/account/export`, and `DELETE /api/account/delete`): **PASS**
 - Scanned Image-Only PDF OCR: **FAIL / MISSING** (warns user instead)
 - Paid Checkout / Pro Tier (`NEXT_PUBLIC_BILLING_ENABLED=false`): **PARTIAL** (disabled in free staging)
 - Full Manual Screen-Reader (NVDA/JAWS) & Safari/WebKit Run: **NOT TESTED**

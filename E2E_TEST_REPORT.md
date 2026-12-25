@@ -22,6 +22,11 @@ Executed using Playwright with the local Brave binary (`C:\Users\abhinayreddy\Ap
 ## Prior Live Two-Account Verification (`02d051d`, Chrome)
 Previously verified on Vercel + Supabase with two isolated accounts: independent resume storage (`twoAccountIsolationPassed: true`), fresh-account ATS persistence without prior manual resume save (`accountBAtsNoFkError: true`, `100/100` parseability), and account deletion (`200`).
 
+## Live Authenticated Chrome Verification (`https://careeralign-ai-ten.vercel.app/`, commit `8043a2b`)
+Executed directly against the deployed Vercel + Supabase instance via Chrome DevTools (`127.0.0.1:9222`) using temporary QA account `qa.v4.live@gmail.com` (subsequently deleted):
+- **Smart Apply Studio Unified Skill Parity (`REST` Fix)**: Tested a Senior Backend Engineer JD requiring `TypeScript, PostgreSQL, REST, Docker` (preferred `Kubernetes`). **Application Readiness Checker** reported `Mandatory Skills: met` with verified provenance `REST (Experience (FinPulse Technologies))`, matching **ATS Engine** (`Before ATS Est: 98/100`, `Updated ATS Est: 98/100`, `Writing Quality: 100/100`, `PDF: passed (2069 chars)`, `DOCX: passed (1910 chars)`) and tailored summary output with zero mismatch.
+- **Privacy-Preserving Feedback (`/help` -> `POST /api/feedback`)**: Submitted feedback containing synthetic email, phone (`+91 98765 43210`), and `?token=secret123` while signed in; server returned receipt `fb-bd18de1b` with `[REDACTED_EMAIL]`, `[REDACTED_PHONE]`, and `[REDACTED]`.
+- **Account Export & Deletion**: `GET /api/account/export` returned `HTTP 200` (`hasExportedAt: true`); `DELETE /api/account/delete` returned `HTTP 200`, and refreshing Supabase Auth Users confirmed `qa.v4.live@gmail.com` was removed (`Total: 3 users`).
+
 ## Untested Scope
-- Authenticated live workflows in Brave against commit `75dcb43` remain **pending interactive login / active session** (no hardcoded credentials in workspace).
-- WebKit/Safari and Firefox automated runs and manual assistive screen-reader testing were not executed.
+- Multi-engine Safari/WebKit and Firefox automated runs and manual assistive screen-reader testing were not executed.
