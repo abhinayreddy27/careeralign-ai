@@ -1,25 +1,30 @@
-# Final Audit Report — CareerAlign AI V4 (Mission Get Hired 2027)
+# Final Audit Report — CareerAlign AI V4 (Final Quality Gate)
 
 ## Executive Summary
-CareerAlign AI V4 has been implemented, audited, tested locally, deployed to `https://careeralign-ai-ten.vercel.app/` (`02d051d`), and verified end-to-end against live Supabase (`zyndrqpxhbghvjuvodhk`), Render (`careeralign-latex-compiler`), and Gemini (`gemini-3.5-flash-lite`).
+CareerAlign AI V4 (`https://careeralign-ai-ten.vercel.app/`) has completed the Final Quality Gate audit (latest code commit `75dcb43`). All lint, TypeScript, unit benchmark (`9` test files, `47` tests), Next.js production build (`50` routes), local Playwright E2E (`8/8` desktop + mobile), and live Brave browser public/auth-guard production checks passed cleanly.
 
-## Confirmed Bugs Resolved
-1. **PDF Extraction & Parseability**: Fixed `pdfjs-dist` worker preload/tracing (`next.config.ts`) and removed false-positive pipe/plain-text char fallback (`1,833` char bug). Live ATS Checker & Smart Apply now validate real extracted PDF (`2,069` chars) and DOCX (`1,910` chars) bytes at `100/100` parseability without hardcoding.
-2. **JD Parsing Separation & Keyword Deduplication**: Separated responsibilities vs requirements sections, improved company/role/industry/seniority/eligibility extraction, and deduplicated case variants (`REST`/`rest`).
-3. **Smart Apply Truthful Writing**: Replaced raw JD summary concatenation with `generateTruthfulSummaryForTarget`, plus 8-dimension Application Readiness Checker, Human Writing Quality Engine, Safe Grammar Cleanup, Candidate-Side Recruiter Review, and Complete Application Kit ZIP.
-4. **Cloud Sync & FK Integrity**: Enforced parent resume persistence (`ensureResumePersistedToCloud`) eliminating `ats_analyses_resume_id_fkey`, fixed single-line header sync pill (`17px` height), and verified fresh-account ATS persistence without prior manual resume save.
-5. **Rejection Intelligence & Career Funnel**: Built `/rejection-intelligence` email parser + outcome loop and connected real Dashboard conversion funnel metrics.
+## Final Quality Gate Bugs Resolved (`75dcb43`)
+1. **AI Route & UI Schema Alignment**:
+   - Unified `parseAndValidateAiJson` and `classifyProviderError` (`429` quota, `504` timeout, `502` malformed/non-JSON/schema-invalid) in `src/lib/ai/provider.ts`.
+   - Aligned `smart-apply` (`tailor_jd`) and `/api/ai/optimize` (`jd_tailor` & `tailor_jd`), plus `coding` and `sql` interview focus modes between `interview-prep/page.tsx` and `/api/ai/career`.
+   - Wired `upsertResumeToCloud` into `ai-optimizer/page.tsx` (`handleAccept` and `handleUndo`) so AI edits sync to Supabase.
+   - Added deterministic fallbacks to `cover-letter/page.tsx` and `linkedin-optimizer/page.tsx` on AI quota/configuration failures.
+2. **Account Isolation Fix (`profile` & `feedback`)**:
+   - Added `"profile"` and `"feedback"` to `BASE_KEYS` in `src/lib/store/workspace-store.ts` and updated `src/app/profile/page.tsx` to use `getScopedStorageKey("profile")` keyed by `workspaceEpoch`.
+3. **JD Parser CGPA & Readiness Accuracy**:
+   - Updated `src/lib/ats/jd-parser.ts` to extract numeric CGPA cutoffs written before `CGPA`/`GPA` (e.g., `"Minimum 7.5 CGPA"`), ensuring `evaluateApplicationReadiness` flags unmet cutoffs and active backlogs as `unmet`.
+4. **Privacy-Preserving Feedback & Bug Reporting**:
+   - Created `src/lib/security/pii-redaction.ts` (`redactPii`), `POST /api/feedback`, and `src/components/support/feedback-form.tsx` embedded in `/help` to strip emails, phone numbers (including international formats), Bearer/API tokens, and URL query tokens before local receipt storage or server diagnostic logging.
+5. **CI Workflow & Regression Guards**:
+   - Added `.github/workflows/ci.yml` and `tests/unit/final-quality-gate.test.ts` covering a 6-persona synthetic benchmark (`engineeringFresher`, `fresherWithBacklog`, `experiencedEngineer`, `careerSwitcher`, `nonTechnicalFinance`, `careerGapReturner`), varied JDs, zero-fabrication checks, AI error/JSON resilience, PII redaction, and backup serialization.
 
 ## Subsystem Classification
-- Supabase Schema, RLS, Grants & Parent-First FK Ordering: **PASS**
-- Fresh-Account Registration, Two-Account Isolation & Account Deletion: **PASS**
-- Application Readiness, Writing Quality & Recruiter Review Engines: **PASS**
-- Smart Apply 15-Step Agent, Safe Kit ZIP & Individual Document Exports: **PASS**
-- 18 Resume Templates (PDF, DOCX, LaTeX, Visual Preview): **PASS**
-- Word Editor (`sanitizeRichTextHtml`, Find & Replace, live DOCX): **PASS**
-- LaTeX Studio (Render Docker offline `tectonic -C` compilation): **PASS**
-- Rejection Intelligence Center & Dashboard Application Funnel: **PASS**
-- Gemini AI (`gemini-3.5-flash-lite`) Integration: **PASS** (synthetic test data)
+- Multi-Persona Benchmark, JD Parsing, ATS & Readiness Accuracy: **PASS**
+- Privacy-Preserving Feedback & PII Redaction (`/help`, `/api/feedback`): **PASS**
+- Account Isolation, Cloud Sync & Backup Export (`GET /api/account/export`): **PASS**
+- Smart Apply Studio, 18 Resume Templates, Word Editor & LaTeX Studio: **PASS**
+- Live Public & Auth-Guard Brave Browser Audit (`75dcb43`): **PASS**
+- Authenticated Live Brave Workflow (`75dcb43`): **NOT TESTED** (pending active Supabase session / credentials on production; unauthenticated guards + earlier `02d051d` two-account Chrome isolation verified)
 - Scanned Image-Only PDF OCR: **FAIL / MISSING** (warns user instead)
 - Paid Checkout / Pro Tier (`NEXT_PUBLIC_BILLING_ENABLED=false`): **PARTIAL** (disabled in free staging)
-- Full Manual Screen-Reader (NVDA/JAWS) & Multi-Browser WebKit/Brave Run: **NOT TESTED**
+- Full Manual Screen-Reader (NVDA/JAWS) & Safari/WebKit Run: **NOT TESTED**
