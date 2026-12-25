@@ -18,9 +18,11 @@ interface WorkspaceContextValue {
   isAdmin: boolean;
   isSignedIn: boolean;
   workspaceEpoch: number;
+  cloudSyncError: string | null;
   pendingGuestDrafts: number;
   approveGuestMigration: () => void;
   dismissGuestMigration: () => void;
+  resyncCloud: () => Promise<void>;
 }
 
 const WorkspaceContext = React.createContext<WorkspaceContextValue>({
@@ -29,9 +31,11 @@ const WorkspaceContext = React.createContext<WorkspaceContextValue>({
   isAdmin: false,
   isSignedIn: false,
   workspaceEpoch: 0,
+  cloudSyncError: null,
   pendingGuestDrafts: 0,
   approveGuestMigration: () => {},
   dismissGuestMigration: () => {},
+  resyncCloud: async () => {},
 });
 
 export function useWorkspace() {
@@ -43,14 +47,27 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = React.useState<string | null>(null);
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [workspaceEpoch, setWorkspaceEpoch] = React.useState(0);
+  const [cloudSyncError, setCloudSyncError] = React.useState<string | null>(null);
   const [pendingGuestDrafts, setPendingGuestDrafts] = React.useState(0);
 
-  const syncAccount = React.useCallback(async (uid: string | null) => {
+  const syncSeqRef = React.useRef(0);
+  const activeUserRef = React.useRef<string | null | undefined>(undefined);
+  const lastSyncErrorRef = React.useRef<string | null>(null);
+
+  const syncAccount = React.useCallback(async (uid: string | null, force = false) => {
+    if (!force && activeUserRef.current === uid) {
+      return;
+    }
+    const seq = ++syncSeqRef.current;
+    activeUserRef.current = uid;
+
     setWorkspaceUserScope(uid);
     setUserId(uid);
 
     if (!uid) {
       setIsAdmin(false);
+      setCloudSyncError(null);
+      lastSyncErrorRef.current = null;
       setPendingGuestDrafts(0);
       setWorkspaceEpoch((e) => e + 1);
       setReady(true);
@@ -64,16 +81,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         .select("role")
         .eq("id", uid)
         .single();
+      if (seq !== syncSeqRef.current) return;
       setIsAdmin(profile?.role === "admin");
 
       const cloud = await fetchAllCloudWorkspaceData();
+      if (seq !== syncSeqRef.current) return;
+
       if (cloud.ok) {
         hydrateWorkspaceFromCloud(cloud.data);
+        setCloudSyncError(null);
+        lastSyncErrorRef.current = null;
       } else {
-        toast.error(`Cloud sync failed: ${cloud.error}`);
+        setCloudSyncError(cloud.error);
+        if (lastSyncErrorRef.current !== cloud.error) {
+          lastSyncErrorRef.current = cloud.error;
+          toast.error(`Cloud sync failed: ${cloud.error}`, { id: "cloud-sync-error" });
+        }
       }
     }
 
+    if (seq !== syncSeqRef.current) return;
     setPendingGuestDrafts(getGuestDraftCount());
     setWorkspaceEpoch((e) => e + 1);
     setReady(true);
@@ -86,18 +113,28 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let mounted = true;
     supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!mounted) return;
       syncAccount(user?.id ?? null);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       const nextUid = session?.user?.id ?? null;
+      if (event === "TOKEN_REFRESHED" && nextUid === activeUserRef.current) {
+        return;
+      }
+      if (event === "SIGNED_OUT") {
+        syncAccount(null, true);
+        return;
+      }
       syncAccount(nextUid);
     });
 
     return () => {
+      mounted = false;
       subscription.unsubscribe();
     };
   }, [syncAccount]);
@@ -115,6 +152,10 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setPendingGuestDrafts(0);
   };
 
+  const resyncCloud = React.useCallback(async () => {
+    await syncAccount(activeUserRef.current ?? null, true);
+  }, [syncAccount]);
+
   return (
     <WorkspaceContext.Provider
       value={{
@@ -123,9 +164,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         isAdmin,
         isSignedIn: Boolean(userId),
         workspaceEpoch,
+        cloudSyncError,
         pendingGuestDrafts,
         approveGuestMigration,
         dismissGuestMigration,
+        resyncCloud,
       }}
     >
       {children}

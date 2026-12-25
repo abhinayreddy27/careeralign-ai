@@ -10,6 +10,7 @@ import {
   FolderArchive,
   Play,
   Plus,
+  Save,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -24,9 +25,13 @@ import {
   appendLatexHistory,
   getActiveResume,
   listLatexHistory,
+  listLatexProjects,
+  saveLatexProject,
   type LatexCompileHistoryItem,
+  type StoredLatexProject,
 } from "@/lib/store/workspace-store";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
+import { useWorkspace } from "@/components/providers/workspace-provider";
 import { upsertLatexProjectToCloud } from "@/lib/store/supabase-sync";
 
 interface LatexFile {
@@ -51,6 +56,7 @@ const LATEX_SNIPPETS: Array<{ label: string; code: string }> = [
 
 export default function LatexStudioPage() {
   const hydrated = useIsHydrated();
+  const { workspaceEpoch } = useWorkspace();
   if (!hydrated) {
     return (
       <AppShell title="LaTeX Studio">
@@ -58,11 +64,26 @@ export default function LatexStudioPage() {
       </AppShell>
     );
   }
-  return <LatexStudioContent />;
+  return <LatexStudioContent key={workspaceEpoch} />;
 }
 
 function LatexStudioContent() {
+  const [savedProjects, setSavedProjects] = React.useState<StoredLatexProject[]>(() =>
+    listLatexProjects()
+  );
+  const [projectId, setProjectId] = React.useState<string>(() => {
+    const existing = listLatexProjects();
+    return existing[0]?.id ?? crypto.randomUUID();
+  });
+  const [projectName, setProjectName] = React.useState<string>(() => {
+    const existing = listLatexProjects();
+    return existing[0]?.name ?? `${getActiveResume().title} (LaTeX)`;
+  });
   const [files, setFiles] = React.useState<LatexFile[]>(() => {
+    const existing = listLatexProjects();
+    if (existing[0] && existing[0].files.length > 0) {
+      return existing[0].files;
+    }
     const active = getActiveResume();
     const tex = generateLatexFromResume(active.data, active.templateId);
     return [
@@ -84,7 +105,6 @@ function LatexStudioContent() {
   const [history, setHistory] = React.useState<LatexCompileHistoryItem[]>(() =>
     listLatexHistory()
   );
-  const [projectId] = React.useState(() => crypto.randomUUID());
   const abortRef = React.useRef<AbortController | null>(null);
 
   const activeFile = files.find((f) => f.path === activeFilePath) ?? files[0];
@@ -128,14 +148,17 @@ function LatexStudioContent() {
         createdAt: new Date().toISOString(),
       });
       setHistory(listLatexHistory());
-      const cloudRes = await upsertLatexProjectToCloud({
+      const saved = saveLatexProject({
         id: projectId,
-        name: "LaTeX Studio Project",
+        name: projectName,
         entryFile: "main.tex",
         files,
         lastCompileStatus: status,
         lastCompileLog: logText.slice(0, 1000),
+        updatedAt: new Date().toISOString(),
       });
+      setSavedProjects(listLatexProjects());
+      const cloudRes = await upsertLatexProjectToCloud(saved);
       if (!cloudRes.ok) {
         toast.warning(`LaTeX project cloud sync failed: ${cloudRes.error}`);
       }
@@ -162,7 +185,7 @@ function LatexStudioContent() {
     } finally {
       setCompiling(false);
     }
-  }, [files, projectId]);
+  }, [files, projectId, projectName]);
 
   React.useEffect(() => {
     if (!autoCompile || files.length === 0) return;
@@ -222,15 +245,58 @@ function LatexStudioContent() {
     }
   };
 
+  const handleSaveProject = async () => {
+    const saved = saveLatexProject({
+      id: projectId,
+      name: projectName,
+      entryFile: "main.tex",
+      files,
+      updatedAt: new Date().toISOString(),
+    });
+    setSavedProjects(listLatexProjects());
+    const cloudRes = await upsertLatexProjectToCloud(saved);
+    if (!cloudRes.ok) {
+      toast.error(`Cloud save failed: ${cloudRes.error}`);
+      return;
+    }
+    toast.success("LaTeX project saved.");
+  };
+
+  const handleSelectProject = (id: string) => {
+    if (id === "__new__") {
+      const active = getActiveResume();
+      const newId = crypto.randomUUID();
+      setProjectId(newId);
+      setProjectName(`${active.title} (LaTeX)`);
+      setFiles([
+        { path: "main.tex", content: generateLatexFromResume(active.data, templateId) },
+        { path: "custom.sty", content: "% Optional custom LaTeX macros\n" },
+      ]);
+      setActiveFilePath("main.tex");
+      toast.info("Started new LaTeX project.");
+      return;
+    }
+    const found = savedProjects.find((p) => p.id === id);
+    if (!found) return;
+    setProjectId(found.id);
+    setProjectName(found.name);
+    setFiles(found.files.length > 0 ? found.files : files);
+    setActiveFilePath(found.entryFile || "main.tex");
+    toast.success(`Loaded project: ${found.name}`);
+  };
+
   return (
     <AppShell
       title="LaTeX Studio"
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="hidden sm:flex items-center gap-2 text-xs mr-2">
             <span>Auto-compile</span>
             <Switch checked={autoCompile} onCheckedChange={setAutoCompile} />
           </div>
+          <Button variant="outline" size="sm" onClick={handleSaveProject}>
+            <Save className="h-4 w-4" /> Save
+          </Button>
           <Button variant="outline" size="sm" onClick={handleDownloadZip}>
             <FolderArchive className="h-4 w-4" /> ZIP
           </Button>
@@ -265,6 +331,22 @@ function LatexStudioContent() {
             packages are blocked in the isolated Tectonic worker.
           </span>
           <div className="flex flex-wrap gap-2">
+            <Select
+              className="w-48 h-8 text-xs bg-[var(--background)] text-[var(--foreground)]"
+              value={projectId}
+              onChange={(e) => handleSelectProject(e.target.value)}
+              aria-label="Select saved LaTeX project"
+            >
+              {!savedProjects.some((p) => p.id === projectId) && (
+                <option value={projectId}>{projectName} (Unsaved)</option>
+              )}
+              {savedProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+              <option value="__new__">+ New LaTeX Project</option>
+            </Select>
             <Select
               className="w-44 h-8 text-xs bg-[var(--background)] text-[var(--foreground)]"
               value=""

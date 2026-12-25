@@ -33,9 +33,11 @@ import { getActiveResume, saveResume, type StoredResume } from "@/lib/store/work
 import { upsertResumeToCloud } from "@/lib/store/supabase-sync";
 import { generateHtmlDocument } from "@/lib/export/text-exporters";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
+import { useWorkspace } from "@/components/providers/workspace-provider";
 
 export default function WordEditorPage() {
   const hydrated = useIsHydrated();
+  const { workspaceEpoch } = useWorkspace();
   if (!hydrated) {
     return (
       <AppShell title="Word-Style Rich Text Editor">
@@ -43,7 +45,7 @@ export default function WordEditorPage() {
       </AppShell>
     );
   }
-  return <WordEditorContent />;
+  return <WordEditorContent key={workspaceEpoch} />;
 }
 
 function WordEditorContent() {

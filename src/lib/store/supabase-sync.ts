@@ -7,6 +7,7 @@ import type {
   StoredCoverLetter,
   StoredInterviewSession,
   StoredJobApplication,
+  StoredLatexProject,
   StoredResume,
   StoredResumeVersion,
 } from "./workspace-store";
@@ -35,6 +36,7 @@ export async function fetchAllCloudWorkspaceData(): Promise<
     interviews: StoredInterviewSession[];
     atsHistory: StoredAtsHistory[];
     masterProfile: MasterProfile | null;
+    latexProjects: StoredLatexProject[];
   }>
 > {
   const { supabase, user } = await getClientAndUser();
@@ -42,7 +44,7 @@ export async function fetchAllCloudWorkspaceData(): Promise<
     return { ok: false, error: "Not authenticated with Supabase." };
   }
 
-  const [resRes, verRes, appRes, clRes, intRes, atsRes, mpRes] = await Promise.all([
+  const [resRes, verRes, appRes, clRes, intRes, atsRes, mpRes, lpRes, lpfRes] = await Promise.all([
     supabase.from("resumes").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }),
     supabase.from("resume_versions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
     supabase.from("job_applications").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }),
@@ -50,10 +52,20 @@ export async function fetchAllCloudWorkspaceData(): Promise<
     supabase.from("interview_sessions").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
     supabase.from("ats_analyses").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
     supabase.from("master_profiles").select("*").eq("user_id", user.id).maybeSingle(),
+    supabase.from("latex_projects").select("*").eq("user_id", user.id).order("updated_at", { ascending: false }),
+    supabase.from("latex_project_files").select("*").eq("user_id", user.id),
   ]);
 
   const firstErr =
-    resRes.error || verRes.error || appRes.error || clRes.error || intRes.error || atsRes.error || mpRes.error;
+    resRes.error ||
+    verRes.error ||
+    appRes.error ||
+    clRes.error ||
+    intRes.error ||
+    atsRes.error ||
+    mpRes.error ||
+    lpRes.error ||
+    lpfRes.error;
   if (firstErr) {
     return { ok: false, error: firstErr.message };
   }
@@ -123,6 +135,23 @@ export async function fetchAllCloudWorkspaceData(): Promise<
     createdAt: a.created_at,
   }));
 
+  const filesByProject = new Map<string, Array<{ path: string; content: string }>>();
+  for (const f of lpfRes.data || []) {
+    const arr = filesByProject.get(f.project_id) ?? [];
+    arr.push({ path: f.file_path, content: f.content });
+    filesByProject.set(f.project_id, arr);
+  }
+
+  const latexProjects: StoredLatexProject[] = (lpRes.data || []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    entryFile: p.entry_file || "main.tex",
+    files: filesByProject.get(p.id) ?? [],
+    lastCompileStatus: p.last_compile_status ?? undefined,
+    lastCompileLog: p.last_compile_log ?? undefined,
+    updatedAt: p.updated_at,
+  }));
+
   return {
     ok: true,
     data: {
@@ -133,6 +162,7 @@ export async function fetchAllCloudWorkspaceData(): Promise<
       interviews,
       atsHistory,
       masterProfile: mpRes.data?.data ?? null,
+      latexProjects,
     },
   };
 }
@@ -338,4 +368,15 @@ export async function upsertLatexProjectToCloud(project: {
     if (fileErr) return { ok: false, error: fileErr.message };
   }
   return { ok: true, data: undefined };
+}
+
+export async function deleteLatexProjectInCloud(id: string): Promise<CloudResult> {
+  const { supabase, user } = await getClientAndUser();
+  if (!supabase || !user) return { ok: true, data: undefined };
+  const { error } = await supabase
+    .from("latex_projects")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+  return error ? { ok: false, error: error.message } : { ok: true, data: undefined };
 }

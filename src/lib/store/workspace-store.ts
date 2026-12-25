@@ -36,6 +36,16 @@ export interface LatexCompileHistoryItem {
   createdAt: string;
 }
 
+export interface StoredLatexProject {
+  id: string;
+  name: string;
+  entryFile: string;
+  files: Array<{ path: string; content: string }>;
+  lastCompileStatus?: "success" | "error" | "pending";
+  lastCompileLog?: string;
+  updatedAt: string;
+}
+
 export interface CrashDraft {
   resumeId: string;
   title: string;
@@ -131,6 +141,7 @@ const BASE_KEYS = {
   masterProfile: "master_profile_v1",
   crashDrafts: "crash_drafts_v1",
   latexHistory: "latex_history_v1",
+  latexProjects: "latex_projects_v1",
 } as const;
 
 let activeUserScope = "guest";
@@ -172,18 +183,25 @@ export function hydrateWorkspaceFromCloud(cloud: {
   interviews: StoredInterviewSession[];
   atsHistory: StoredAtsHistory[];
   masterProfile: MasterProfile | null;
+  latexProjects?: StoredLatexProject[];
 }): void {
   if (typeof window === "undefined") return;
   if (cloud.resumes.length > 0) {
     writeStorage(KEYS.resumes, cloud.resumes);
-    const firstActive = cloud.resumes.find((r) => !r.deletedAt) ?? cloud.resumes[0];
+    const currentActiveId = readStorage<string>(KEYS.activeResumeId, "");
+    const stillActive = cloud.resumes.find((r) => r.id === currentActiveId && !r.deletedAt);
+    const firstActive = stillActive ?? cloud.resumes.find((r) => !r.deletedAt) ?? cloud.resumes[0];
     writeStorage(KEYS.activeResumeId, firstActive.id);
+  } else {
+    window.localStorage.removeItem(KEYS.resumes);
+    window.localStorage.removeItem(KEYS.activeResumeId);
   }
-  if (cloud.versions.length > 0) writeStorage(KEYS.versions, cloud.versions);
-  if (cloud.applications.length > 0) writeStorage(KEYS.applications, cloud.applications);
-  if (cloud.coverLetters.length > 0) writeStorage(KEYS.coverLetters, cloud.coverLetters);
-  if (cloud.interviews.length > 0) writeStorage(KEYS.interviews, cloud.interviews);
-  if (cloud.atsHistory.length > 0) writeStorage(KEYS.atsHistory, cloud.atsHistory);
+  writeStorage(KEYS.versions, cloud.versions);
+  writeStorage(KEYS.applications, cloud.applications);
+  writeStorage(KEYS.coverLetters, cloud.coverLetters);
+  writeStorage(KEYS.interviews, cloud.interviews);
+  writeStorage(KEYS.atsHistory, cloud.atsHistory);
+  if (cloud.latexProjects) writeStorage(KEYS.latexProjects, cloud.latexProjects);
   if (cloud.masterProfile) writeStorage(KEYS.masterProfile, cloud.masterProfile);
 }
 
@@ -514,4 +532,29 @@ export function appendLatexHistory(item: LatexCompileHistoryItem): void {
   const all = listLatexHistory();
   all.unshift(item);
   writeStorage(KEYS.latexHistory, all.slice(0, 25));
+}
+
+export function listLatexProjects(): StoredLatexProject[] {
+  return readStorage<StoredLatexProject[]>(KEYS.latexProjects, []);
+}
+
+export function saveLatexProject(project: StoredLatexProject): StoredLatexProject {
+  const all = listLatexProjects();
+  const updated: StoredLatexProject = {
+    ...project,
+    updatedAt: new Date().toISOString(),
+  };
+  const idx = all.findIndex((p) => p.id === project.id);
+  if (idx >= 0) {
+    all[idx] = updated;
+  } else {
+    all.unshift(updated);
+  }
+  writeStorage(KEYS.latexProjects, all);
+  return updated;
+}
+
+export function deleteLatexProject(id: string): void {
+  const all = listLatexProjects().filter((p) => p.id !== id);
+  writeStorage(KEYS.latexProjects, all);
 }
