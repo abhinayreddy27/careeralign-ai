@@ -51,8 +51,8 @@ RUN mkdir -p /tmp/prewarm && printf '%s\n' \
   '{\Huge \sample \textbf{\sample} \textit{\sample} \textbf{\textsc{\sample}} \textsf{\sample}}' \
   '\section{Experience}' \
   '\small CloudScale $|$ \href{https://example.com}{Link}' \
-  '\begin{itemize}\item Outer $\Box \Diamond$ \begin{itemize}\item Inner \begin{itemize}\item Deep\end{itemize}\end{itemize}\end{itemize}' \
-  '\begin{itemize}[leftmargin=0.15in, label={}]\item Outer2 \begin{itemize}\item Inner2\end{itemize}\end{itemize}' \
+  '{\tiny $\Box$} {\scriptsize $\Box$} {\footnotesize $\Box$} {\small $\Box$} {\normalsize $\Box$} {\large $\Box$} {\Large $\Box$}' \
+  '\begin{itemize}[leftmargin=0.15in, label={}]\item \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}\textbf{Org} & 2024 \\ \textit{\small Role} & \textit{\small City}\end{tabular*} \begin{itemize}\item \small Bullet item \begin{itemize}\item Nested\end{itemize}\end{itemize}\end{itemize}' \
   '\begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}A & B\end{tabular*}' \
   '\end{document}' > /tmp/prewarm/main.tex \
   && tectonic -X compile /tmp/prewarm/main.tex --outdir /tmp/prewarm --untrusted \
