@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgraphite2-3 libfontconfig1 libfreetype6 libharfbuzz0b libicu72 libssl3 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Tectonic (x86_64/aarch64)
+# Install Tectonic (x86_64)
 ARG TECTONIC_VERSION=0.15.0
 RUN curl -fsSL "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC_VERSION}/tectonic-${TECTONIC_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
     | tar -xz -C /usr/local/bin \
@@ -18,6 +18,41 @@ COPY server.js ./
 
 RUN useradd -m -u 1001 compiler
 USER compiler
+ENV HOME=/home/compiler
+
+# Pre-warm Tectonic format and package cache as the non-root compiler user
+RUN mkdir -p /tmp/prewarm && printf '%s\n' \
+  '\documentclass[letterpaper,10pt]{article}' \
+  '\usepackage{latexsym}' \
+  '\usepackage[empty]{fullpage}' \
+  '\usepackage{titlesec}' \
+  '\usepackage{xcolor}' \
+  '\usepackage{enumitem}' \
+  '\usepackage[hidelinks]{hyperref}' \
+  '\usepackage{fancyhdr}' \
+  '\usepackage[english]{babel}' \
+  '\usepackage{tabularx}' \
+  '\usepackage[margin=14mm]{geometry}' \
+  '\usepackage[scaled]{helvet}' \
+  '\usepackage{amsmath,amsfonts,amssymb,graphicx,url}' \
+  '\definecolor{accent}{RGB}{30,58,138}' \
+  '\titleformat{\section}{\scshape\raggedright\large\color{accent}}{}{0em}{}[\color{accent}\titlerule]' \
+  '\begin{document}' \
+  '\textbf{\Huge \scshape Test} \textit{Sub} \textsf{Sans} \href{https://example.com}{Link}' \
+  '\section{Experience}' \
+  '\begin{itemize}\item Hello\end{itemize}' \
+  '\begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}A & B\end{tabular*}' \
+  '\end{document}' > /tmp/prewarm/main.tex \
+  && tectonic -X compile /tmp/prewarm/main.tex --outdir /tmp/prewarm --untrusted \
+  && printf '%s\n' \
+  '\documentclass[a4paper,11pt]{article}' \
+  '\usepackage[margin=15mm]{geometry}' \
+  '\usepackage[scaled]{helvet}' \
+  '\renewcommand{\familydefault}{\sfdefault}' \
+  '\begin{document}A4 Sans Prewarm\end{document}' > /tmp/prewarm/a4.tex \
+  && tectonic -X compile /tmp/prewarm/a4.tex --outdir /tmp/prewarm --untrusted \
+  && tectonic -X compile /tmp/prewarm/a4.tex --outdir /tmp/prewarm --untrusted -C \
+  && rm -rf /tmp/prewarm
 
 EXPOSE 4001
 CMD ["node", "server.js"]

@@ -9,7 +9,7 @@ app.use(express.json({ limit: "2mb" }));
 
 const PORT = Number(process.env.PORT || 4001);
 const API_KEY = process.env.LATEX_COMPILER_API_KEY || "";
-const COMPILE_TIMEOUT_MS = 15000;
+const COMPILE_TIMEOUT_MS = 35000;
 
 const FORBIDDEN_PATTERNS = [
   /\\write18/i,
@@ -77,7 +77,7 @@ app.post("/compile", async (req, res) => {
     const result = await new Promise((resolve) => {
       const child = execFile(
         "tectonic",
-        ["-X", "compile", entryPath, "--outdir", workDir, "--untrusted"],
+        ["-X", "compile", entryPath, "--outdir", workDir, "--untrusted", "-C"],
         { timeout: COMPILE_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
         (error, stdout, stderr) => {
           resolve({
