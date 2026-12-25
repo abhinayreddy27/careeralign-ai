@@ -1,17 +1,18 @@
-# Production Readiness Assessment — CareerAlign AI
+# Production Readiness Assessment — CareerAlign AI V3
 
-## Release Gate Status: **Free Non-Commercial Staging Verified — Commercial Production Pending Live External Tests**
+## Release Gate Status: **Staging Verified (Free Non-Commercial) — Commercial Production Pending Remaining Gates**
 
-All local and public staging checks pass after the UI/UX, staging-mode, privacy, and SEO update:
-- **ESLint (`npm.cmd run lint`)**: **0 errors, 0 warnings**
-- **TypeScript (`npm.cmd run typecheck`)**: **0 errors**
-- **Unit & Integration (`npm.cmd test`)**: **6/6 files, 26/26 tests passed**
-- **Playwright E2E (`npx.cmd playwright test --retries=0`)**: **8/8 passed** (desktop & mobile, `360px`–`1920px` responsive overflow verified)
-- **Production Build (`npm.cmd run build`)**: **45/45 routes compiled** (`--webpack`)
-- **Live Staging URL (`https://careeralign-ai-ten.vercel.app/`)**: Public routes, SEO endpoints (`/sitemap.xml`, `/robots.txt`, `/icon.svg`), `/api/health`, free staging `/pricing`, and updated `/privacy` & `/terms` all verified **HTTP 200**.
+### Verified Gates (PASS)
+- **ESLint (`npm.cmd run lint`)**: `0` errors, `0` warnings.
+- **TypeScript (`npm.cmd run typecheck`)**: `0` errors.
+- **Vitest (`npm.cmd test`)**: `7/7` files, `31/31` tests passed.
+- **Next.js Production Build (`npm.cmd run build`)**: `48/48` routes compiled cleanly.
+- **Playwright E2E (`npx.cmd playwright test --retries=0`)**: `8/8` passed (`chromium` + `mobile-chrome`).
+- **Live Supabase + Render + Vercel**: Schema, 18-table RLS, 18 templates, grants, cloud CRUD, exports, Gemini `gemini-3.5-flash-lite`, Render offline Tectonic compilation, and account deletion verified live.
 
-Remaining requirements before commercial production launch:
-1. Two-account Supabase RLS, privilege-escalation, and cross-device sync verification against the live database.
-2. Live Gemini / OpenAI API verification under a privacy-compliant paid/enterprise API tier (real-user personal data remains unsuitable for unpaid AI tiers).
-3. Full manual screen-reader and automated axe-core WCAG 2.2 AA accessibility audit.
-4. Enabling `NEXT_PUBLIC_BILLING_ENABLED=true` and verifying Razorpay/payment webhooks if monetization is activated later.
+### Required Before Commercial Production Launch
+1. Configure custom SMTP in Supabase Auth to remove Free-tier signup/reset `429` throttling.
+2. Execute live two-account cross-account RLS & session-switching browser verification on production.
+3. Upgrade to a privacy-compliant paid AI tier before allowing real-user confidential resumes with AI optimization.
+4. Complete manual screen-reader + `axe-core` WCAG 2.2 AA audit across all 30 routes.
+5. Enable `NEXT_PUBLIC_BILLING_ENABLED=true` and verify Razorpay webhooks if monetization is activated.

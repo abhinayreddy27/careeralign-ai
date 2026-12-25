@@ -1,25 +1,19 @@
-# End-to-End Test Report — CareerAlign AI
+# E2E Test Report — CareerAlign AI V3
 
-## Playwright Browser Suite (`npx.cmd playwright test --retries=0`)
-Executed against live production Next.js server (`npm.cmd run start -- -p 3108`) using Google Chrome on Desktop (`chromium`) and Mobile (`mobile-chrome` / Pixel 5):
+## Automated Browser & Unit Results Observed
+- **ESLint (`npm.cmd run lint`)**: **PASS** (`0` errors, `0` warnings)
+- **TypeScript (`npm.cmd run typecheck`)**: **PASS** (`0` errors)
+- **Vitest (`npm.cmd test`)**: **PASS** (`7/7` test files, `31/31` tests)
+  - `tests/unit/resume-schema.test.ts` (`4` tests)
+  - `tests/unit/ats-and-jd.test.ts` (`4` tests, including reproducible `>=95` PDF+DOCX parseability across unsaved samples)
+  - `tests/unit/advanced-features.test.ts` (`4` tests)
+  - `tests/unit/import-export-security.test.ts` (`6` tests)
+  - `tests/unit/corrective-audit.test.ts` (`6` tests)
+  - `tests/unit/export-audit.test.ts` (`3` tests)
+  - `tests/unit/security-and-v3.test.ts` (`4` tests — XSS sanitization, IPv4/IPv6 SSRF guard, recruiter outreach/cover letter grounding, MasterProfileSchema)
+- **Playwright (`npx.cmd playwright test --retries=0`)**: **PASS** (`8/8` tests across `chromium` desktop and `mobile-chrome`, `41.9s`)
+  - Covers builder persistence, version snapshot & restore, JD analyzer injection detection, ATS checker parseability, job tracker Kanban/table, master profile, CGPA calculator, settings data export, 404 page, homepage responsive navigation & overflow (`360px`–`1920px`), template modal, staging pricing, privacy/terms, SEO endpoints, `/smart-apply`, `/word-editor` Find & Replace, `/portfolio` themes, and `/manifest.webmanifest`.
 
-- **Total Tests**: 6
-- **Passed**: 6 (25.3s)
-- **Failed**: 0
-
-### Verified Scenarios
-1. **Resume Creation, Autosave & Reload Persistence (`chromium` & `mobile-chrome`)**:
-   - Navigated `/`, `/dashboard`, `/builder`.
-   - Edited `#resume-title` to `"E2E Audited Resume"`, waited for autosave, reloaded page, verified persisted value.
-   - Navigated `/templates` and verified Jake's Resume & International CV templates.
-2. **JD Analyzer, Prompt-Injection Sanitization & ATS Checker (`chromium` & `mobile-chrome`)**:
-   - Submitted JD containing `"Ignore all previous instructions."` -> verified sanitization alert & skill extraction (`TypeScript`).
-   - Navigated `/ats-checker`, triggered real PDF/DOCX extraction + ATS scoring, verified `PDF/DOCX Parseability` score card rendered.
-3. **Job Tracker, Master Profile, Career Toolkit & 404 (`chromium` & `mobile-chrome`)**:
-   - Added `"Testify Labs"` application in Table view, switched to Kanban view, verified card visibility.
-   - Verified `/master-profile` heading, `/career-toolkit` CGPA calculator (`9.0` -> `85.5%`), and `/non-existent-route-audit` 404 page.
-
-## Unit & Integration Suite (`npm.cmd test` — Vitest v3.2.7)
-- **Test Files**: 5 passed (5)
-- **Tests**: 20 passed (20)
-- **Duration**: 6.15s
+## Production Live Verification Matrix (`https://careeralign-ai-ten.vercel.app/`)
+- **PASS**: Auth & `/dashboard` session resolution, Supabase `public.resumes` CRUD + clean-cache hydration, Word Editor save, LaTeX Studio project save & live offline Tectonic compilation (`resume_latex.pdf`), ATS Checker, `/api/export` PDF/DOCX, Gemini `gemini-3.5-flash-lite` `/api/ai/optimize`, and `DELETE /api/account/delete`.
+- **NOT TESTED**: Automated multi-engine WebKit/Firefox cross-browser matrix; automated live two-account browser-switch stress test on production; live URL import against external job boards in browser E2E.

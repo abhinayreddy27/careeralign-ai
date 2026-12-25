@@ -1,35 +1,22 @@
-# CareerAlign AI — Audited Feature Checklist
+# Feature Checklist — CareerAlign AI V3
 
-Classification Scale:
-- **Verified and working**
-- **Implemented but not fully verified**
-- **Requires external configuration**
-- **Partially implemented**
-- **Missing**
-- **Failed**
+Status Classification: **PASS** | **FAIL** | **PARTIAL** | **NOT TESTED**
 
-## Core Platform, SEO & Navigation
-- [x] **Verified and working**: Landing, Dashboard, Builder, Templates, ATS Checker, JD Analyzer, Job Tracker, Master Profile, Career Toolkit, Portfolio, Saved Resumes, Version History, Settings, Admin, Help, Privacy, Terms, 404.
-- [x] **Verified and working**: Public responsive hamburger navigation (`PublicNavbar`), `AppShell` sidebar, light/dark themes, Command Search (`Ctrl+K`), zero horizontal overflow across `360px`–`1920px`.
-- [x] **Verified and working**: Custom SVG favicon (`/icon.svg`), Open Graph & canonical metadata, `/sitemap.xml` (public routes only), and `/robots.txt` (disallowing private/authenticated/admin/API routes).
-- [x] **Verified and working**: Free non-commercial staging mode (`NEXT_PUBLIC_BILLING_ENABLED=false` hides ₹499 Pro promotions and disables checkout on `/pricing` and `/templates`).
+## Bugs & Architecture Remediation
+- **PASS**: Fix `ats_analyses_resume_id_fkey` & parent-before-dependent cloud sync ordering (`ensureResumePersistedToCloud` in [supabase-sync.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/store/supabase-sync.ts)).
+- **PASS**: Resolve PDF parseability inconsistency (`50/100` vs `90/100` -> `>=95/100`) by removing pipe false-positives in [engine.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/ats/engine.ts) and adding `pdf-parse` empty-text fallback in [pdf-extract.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/import/pdf-extract.ts) (`tests/unit/ats-and-jd.test.ts`).
+- **PASS**: Deduplicated cloud-sync toast notifications and race-condition sequence guards (`syncSeqRef`) in [workspace-provider.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/components/providers/workspace-provider.tsx).
+- **PASS**: Live sync status pill (`Saving...`, `Saved to cloud`, `Saved locally`, `Sync pending`, `Sync failed`, `Offline · Saved locally`) in [app-shell.tsx](file:///c:/Users/abhinayreddy/Desktop/personal/src/components/layout/app-shell.tsx).
+- **PASS**: Word Editor & LaTeX Studio save/reload persistence and `workspaceEpoch` synchronization.
 
-## Resume Builder, Master Profile & Reliability
-- [x] **Verified and working**: Canonical Zod schema (18 sections + custom sections), Fresher Mode, Auto-Page-Fit, Print Preview, Crash Recovery Drafts, Multi-Tab Conflict Detection, Soft Deletion & Trash Restoration, Version Comparison & Rollback.
-- [x] **Verified and working**: Master Candidate Profile with explicit fact-change approval gate.
+## Core Platform & Workflows
+- **PASS**: All 30 App Router routes including Landing, Login, Register, Forgot Password, Dashboard, Builder, Smart Apply Studio, Templates, JD Analyzer, ATS Checker, AI Optimizer, Word Editor, LaTeX Studio, Cover Letter, Interview Prep, LinkedIn Optimizer, Job Tracker, Master Profile, Career Toolkit, Portfolio, Saved Resumes, Version History, Profile, Settings, Pricing, Help, Privacy, Terms, Admin, 404.
+- **PASS**: **Smart Apply Studio** (`/smart-apply`) — source selection, SSRF-safe JD URL import, ATS before/after comparison, truthful accept/reject/undo tailoring, full Application Kit ZIP (`resume.pdf`, `resume.docx`, `resume.tex`, cover letter, recruiter outreach, application email, interview prep, skill gap report, ATS JSON), and Job Tracker persistence.
+- **PASS**: **Master Candidate Profile** (`/master-profile`) — 18-section schema support + `factSources` origin tracking and explicit sync approval.
+- **PASS**: **18 Resume Templates & Exports** — Template-aware PDF (`pdf-lib` + `DejaVu`), DOCX (`docx`), LaTeX (`tectonic`), HTML, Markdown, TXT, and JSON verified across unit/export tests (`tests/unit/export-audit.test.ts`, `tests/unit/corrective-audit.test.ts`).
 
-## Templates, Import & Export
-- [x] **Verified and working**: All 18 templates rendered with real `<ResumePreview>` thumbnails and fullscreen preview modal on `/templates`, plus distinct PDF, DOCX, and LaTeX outputs (`tests/unit/corrective-audit.test.ts` and `tests/unit/export-audit.test.ts`).
-- [x] **Verified and working**: DOCX, TEX, ZIP, TXT, JSON, HTML, MD exports; PDF/DOCX/TEX/ZIP/JSON/TXT/MD/HTML imports with ZIP-bomb & path-traversal protection.
-- [ ] **Missing**: Built-in OCR module for scanned image-only PDFs (warns user instead).
-
-## JD Analyzer & ATS Engine
-- [x] **Verified and working**: Prompt-injection sanitization, synonym/abbreviation matching, mandatory vs preferred skills, separated General Quality / PDF+DOCX Parseability / JD Matching / Job Eligibility scores, date consistency & keyword stuffing checks, and `Sample ATS Est: 92/100 (Demo)` labeling on homepage.
-
-## AI Architecture & Career Toolkit
-- [x] **Verified and working**: Provider-independent AI interface (`src/lib/ai/provider.ts`), Skill Gap, Learning Roadmap, Multi-Job Comparison, Email/Bio generators, Portfolio HTML export, GitHub public repo import, verified CGPA formulas (CBSE, VTU, Anna, Mumbai).
-- [ ] **Requires external configuration**: Live Gemini (`GEMINI_API_KEY`) and OpenAI (`OPENAI_API_KEY`) API calls (kept restricted to synthetic data during free-tier staging).
-
-## LaTeX Studio & Database
-- [x] **Verified and working**: Monaco Editor, multi-file tree, snippets, zoom/page controls, SHA-256 per-user cache isolation, cancellation, security primitive blocking.
-- [ ] **Implemented but not fully verified**: Automated axe-core / manual screen-reader WCAG 2.2 AA audit; live two-account Supabase RLS & cross-device sync test; live end-to-end authenticated user workflows on the deployed Vercel + Render + Supabase stack.
+## Security, Auth & Database
+- **PASS**: Live Supabase schema (`18` tables, `18/18` RLS enabled, `18` template seeds, privilege-escalation trigger, PostgREST grants `003_grants.sql`).
+- **PASS**: SSRF guard (`validatePublicHttpUrl` + DNS private-IP check in `/api/jd/fetch-url`) and XSS sanitizer (`sanitizeRichTextHtml`) verified by unit tests (`tests/unit/security-and-v3.test.ts`).
+- **PARTIAL**: Scanned PDF OCR is not built-in (warns user when extracted text is sparse); Razorpay checkout & Pro tier remain disabled in free non-commercial staging (`NEXT_PUBLIC_BILLING_ENABLED=false`).
+- **NOT TESTED**: Live automated two-account browser switching on Vercel; manual NVDA/JAWS screen-reader WCAG 2.2 AA certification audit; Safari/WebKit browser engine test.

@@ -1,20 +1,14 @@
-# Security Audit — CareerAlign AI
+# Security Audit — CareerAlign AI V3
 
-## Controls Audited & Verified
-1. **Secret Isolation**: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LATEX_COMPILER_API_KEY`, and `RAZORPAY_KEY_SECRET` are accessed only in server-side modules (`src/lib/env.ts`, `src/app/api/**`).
-2. **Database & RLS (`supabase/migrations/001_initial_schema.sql`)**:
-   - Row-Level Security enabled on all 17 normalized tables (`auth.uid() = user_id`).
-   - Admins cannot read private `resumes`, `resume_versions`, or `uploaded_documents` by default.
-   - *Status*: **Requires external configuration** (live multi-user RLS verification requires a connected Supabase project).
-3. **Upload & Archive Security (`src/app/api/import/route.ts`)**:
-   - Enforces 10 MB file size limit, extension whitelist, ZIP-slip path traversal rejection (`..`, leading `/`), and 15 MB / 60-entry ZIP-bomb guard.
-4. **LaTeX Compiler Isolation (`services/latex-compiler/`, `src/lib/latex/security.ts`, `src/app/api/latex/compile/route.ts`)**:
-   - Blocks `\write18`, `\immediate\write`, `\openout`, `\openin`, absolute `\input`/`\include`, and `../` traversal (verified by unit test).
-   - Enforces per-user SHA-256 compilation cache isolation (`${userScope}:${hash}`).
-   - Docker configuration enforces read-only rootfs, `cap_drop: ALL`, `no-new-privileges: true`, 1 CPU, 512M RAM, 15s timeout.
-   - *Status*: **Requires external configuration** (Docker is not installed on this host).
-5. **Prompt-Injection Defense (`src/lib/ats/jd-parser.ts`, `src/lib/ai/provider.ts`)**:
-   - `sanitizeUntrustedText` strips instruction-override patterns before ATS/AI processing (verified by unit & Playwright E2E tests).
-6. **Dependency Vulnerability Audit (`npm.cmd audit --omit=dev`)**:
-   - Ran `npm.cmd audit fix` which patched `dompurify` and `uuid`.
-   - Remaining reported advisories: `zod <4.6.6` (via `@google/genai`, requires breaking major upgrade to `zod@4`), plus dev-only `vitest`/`tinypool` (requires breaking upgrade to `vitest@5`).
+## Controls Verified (PASS)
+- **Authentication & Authorization**: Protected routes in [middleware.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/middleware.ts) (`307` redirect to `/login`) and server-side `getAuthContext()` / `requireAdminContext()` in [guards.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/auth/guards.ts) across all API routes.
+- **Privilege Escalation Guard**: Trigger `trg_prevent_profile_privilege_escalation` prevents users from elevating `role` or `tier`.
+- **SSRF Protection (`/api/jd/fetch-url`)**: [sanitize.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/security/sanitize.ts) validates `http`/`https` schemes, strips bracketed IPv6 (`[::1]`), resolves DNS A/AAAA records, blocks loopback/RFC1918/CGNAT/link-local (`169.254.169.254` metadata)/IPv4-mapped IPv6 (`::ffff:127.0.0.1`), disables HTTP redirects, enforces 512 KB cap and 8s timeout. Verified in `tests/unit/security-and-v3.test.ts`.
+- **XSS Sanitization**: [html-sanitize.ts](file:///c:/Users/abhinayreddy/Desktop/personal/src/lib/security/html-sanitize.ts) strips `<script>`, `<iframe>`, `<object>`, `<embed>`, `<svg>`, `<style>`, `on*=`, and `javascript:`/`data:text/html` links on Word Editor save and `/api/export`.
+- **LaTeX Compiler Isolation**: Non-root `compiler` user, blocked shell-escape/system paths (`\write18`, `\openout`, `\openin`), path traversal check, `-C` (`--only-cached`) runtime offline enforcement, 35s timeout, 10 MB output cap, `LATEX_COMPILER_API_KEY` header auth.
+- **Prompt Injection Defense & Uploads**: `sanitizeUntrustedText()` filters injection payloads; `/api/import` enforces 4 MB upload limit, 60 ZIP entry cap, 15 MB uncompressed cap, and path-traversal checks.
+- **Account Data Export & Deletion**: `GET /api/account/export` and `DELETE /api/account/delete` (`HTTP 200` verified live).
+
+## Remaining Advisories / Partial Items
+- **PARTIAL (`npm audit`)**: Transitive dev-only `vitest`/`tinypool` and `zod <4.6.6` (via `@google/genai`) remain pinned to compatible semver ranges without forcing breaking major upgrades.
+- **STAGING RESTRICTION**: Real-user personal resumes must not be sent to unpaid Gemini free-tier quotas; unpaid AI testing should remain limited to synthetic data.
