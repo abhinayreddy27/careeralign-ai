@@ -171,6 +171,8 @@ const BASE_KEYS = {
   latexHistory: "latex_history_v1",
   latexProjects: "latex_projects_v1",
   rejections: "rejection_records_v1",
+  profile: "account_profile_v1",
+  feedback: "feedback_reports_v1",
 } as const;
 
 let activeUserScope = "guest";

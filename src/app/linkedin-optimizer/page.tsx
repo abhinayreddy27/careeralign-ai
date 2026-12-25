@@ -41,7 +41,24 @@ export default function LinkedInOptimizerPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json.error || "LinkedIn optimization failed.");
+        const active = getActiveResume();
+        const skills = active.data.technicalSkills.flatMap((c) => c.items).slice(0, 6);
+        const primaryExp = active.data.experience[0] || active.data.internships[0];
+        setResult({
+          headlineSuggestions: [
+            `${active.data.personalInfo.headline || "Software Engineer"} | ${skills.slice(0, 3).join(" • ") || "Problem Solving"}`,
+            `${primaryExp ? primaryExp.role : "Aspiring Engineer"} — Building with ${skills.slice(0, 2).join(" & ") || "Modern Tech"}`,
+          ],
+          aboutSuggestion:
+            active.data.summary ||
+            active.data.objective ||
+            `Grounded professional profile featuring verified skills in ${skills.join(", ") || "your field"}.`,
+          experienceRecommendations: [
+            "Mirror factual project scope and verified metrics from your saved resume without adding unverified claims.",
+          ],
+          skillsRecommendations: skills,
+        });
+        toast.info(`AI unavailable (${json.error || "quota/config"}); loaded deterministic LinkedIn suggestions.`);
         return;
       }
       setResult(json);

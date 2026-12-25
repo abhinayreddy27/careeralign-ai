@@ -198,5 +198,17 @@ test.describe("CareerAlign AI End-to-End Audit", () => {
 
     await page.goto("/portfolio");
     await expect(page.getByLabel("Select portfolio theme")).toBeVisible();
+
+    // Help & Privacy-Preserving Feedback
+    await page.goto("/help");
+    await expect(page.getByRole("heading", { name: "Help & Documentation" })).toBeVisible();
+    await page.getByLabel("Short Summary").fill("Email leakage check for alice@example.com");
+    await page
+      .getByLabel(/Steps or Details/i)
+      .fill("Tested export on /ats-checker with +91 98765 43210 and token ?token=secret123");
+    await expect(page.getByText(/Detected sensitive patterns/i)).toBeVisible();
+    await page.getByRole("button", { name: /Submit Redacted Report/i }).click();
+    await expect(page.getByText("[REDACTED_EMAIL]").first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("[REDACTED_PHONE]").first()).toBeVisible();
   });
 });

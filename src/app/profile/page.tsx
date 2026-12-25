@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getScopedStorageKey } from "@/lib/store/workspace-store";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
+import { useWorkspace } from "@/components/providers/workspace-provider";
 
 function readProfileStorage(): { fullName: string; headline: string; email: string } {
   try {
-    const saved = window.localStorage.getItem("careeralign_profile_v1");
+    const saved = window.localStorage.getItem(getScopedStorageKey("profile"));
     if (saved) return JSON.parse(saved);
   } catch {
     // ignore
@@ -22,6 +24,7 @@ function readProfileStorage(): { fullName: string; headline: string; email: stri
 
 export default function ProfilePage() {
   const hydrated = useIsHydrated();
+  const { workspaceEpoch } = useWorkspace();
   if (!hydrated) {
     return (
       <AppShell title="User Profile">
@@ -29,7 +32,7 @@ export default function ProfilePage() {
       </AppShell>
     );
   }
-  return <ProfileContent />;
+  return <ProfileContent key={workspaceEpoch} />;
 }
 
 function ProfileContent() {
@@ -40,7 +43,7 @@ function ProfileContent() {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     window.localStorage.setItem(
-      "careeralign_profile_v1",
+      getScopedStorageKey("profile"),
       JSON.stringify({ fullName, headline, email })
     );
     toast.success("Profile updated.");

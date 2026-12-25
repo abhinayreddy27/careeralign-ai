@@ -16,6 +16,8 @@ import {
   saveCoverLetters,
   type StoredCoverLetter,
 } from "@/lib/store/workspace-store";
+import { analyzeResumeAts } from "@/lib/ats/engine";
+import { generateTruthfulCoverLetterDraft } from "@/lib/career/toolkit";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
 import {
   deleteCoverLetterInCloud,
@@ -68,13 +70,25 @@ function CoverLetterContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        toast.error(json.error || "Cover letter generation failed.");
+        const matched = jd.trim().length > 15 ? analyzeResumeAts(active.data, jd).matchedKeywords : [];
+        const fallback = generateTruthfulCoverLetterDraft(
+          active.data,
+          companyName,
+          jobTitle,
+          matched
+        );
+        setContent(fallback);
+        toast.info(
+          `AI unavailable (${json.error || "quota/config"}); generated truthful template draft from your resume.`
+        );
         return;
       }
       setContent(json.content);
       toast.success("Cover letter generated from your truthful resume data.");
     } catch {
-      toast.error("Network error.");
+      const active = getActiveResume();
+      setContent(generateTruthfulCoverLetterDraft(active.data, companyName, jobTitle, []));
+      toast.info("Loaded offline truthful cover letter draft.");
     } finally {
       setLoading(false);
     }

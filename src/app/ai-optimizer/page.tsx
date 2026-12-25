@@ -18,6 +18,7 @@ import {
   type StoredResume,
 } from "@/lib/store/workspace-store";
 import { applyAiSuggestion } from "@/lib/ai/apply-suggestion";
+import { upsertResumeToCloud } from "@/lib/store/supabase-sync";
 import { ResumeData } from "@/lib/schema/resume";
 import { useIsHydrated } from "@/lib/hooks/use-hydrated";
 
@@ -92,7 +93,7 @@ function AiOptimizerContent() {
     }
   };
 
-  const handleAccept = (item: Suggestion) => {
+  const handleAccept = async (item: Suggestion) => {
     if (!resume) return;
     const result = applyAiSuggestion(resume.data, item);
     if (!result.applied) {
@@ -105,15 +106,25 @@ function AiOptimizerContent() {
     setSuggestions((prev) =>
       prev.map((s) => (s.id === item.id ? { ...s, status: "accepted" } : s))
     );
+    const cloudRes = await upsertResumeToCloud(saved);
+    if (!cloudRes.ok) {
+      toast.error(`Saved locally, but cloud sync failed: ${cloudRes.error}`);
+      return;
+    }
     toast.success("Applied approved suggestion to your resume.");
   };
 
-  const handleUndo = () => {
+  const handleUndo = async () => {
     if (!resume || undoStack.length === 0) return;
     const prevData = undoStack[undoStack.length - 1];
     setUndoStack((s) => s.slice(0, -1));
     const saved = saveResume({ ...resume, data: prevData });
     setResume(saved);
+    const cloudRes = await upsertResumeToCloud(saved);
+    if (!cloudRes.ok) {
+      toast.error(`Reverted locally, but cloud sync failed: ${cloudRes.error}`);
+      return;
+    }
     toast.success("Reverted last applied AI suggestion.");
   };
 

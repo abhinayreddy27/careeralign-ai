@@ -18,7 +18,9 @@ const careerRequestSchema = z.discriminatedUnion("type", [
     type: z.literal("interview_prep"),
     resume: ResumeDataSchema,
     jobDescription: z.string().default(""),
-    focus: z.enum(["all", "hr", "technical", "project", "behavioral"]).default("all"),
+    focus: z
+      .enum(["all", "hr", "technical", "project", "behavioral", "coding", "sql"])
+      .default("all"),
   }),
   z.object({
     type: z.literal("linkedin"),

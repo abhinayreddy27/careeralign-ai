@@ -349,7 +349,7 @@ function SmartApplyContent() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              mode: "jd_tailor",
+              mode: "tailor_jd",
               resume: workingData,
               jobDescription: jdText,
             }),

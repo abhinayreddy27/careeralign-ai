@@ -256,7 +256,13 @@ export function parseJobDescription(rawText: string): ParsedJobDescription {
     .filter((l) => /(graduat(e|ion)|batch|class of\s*20\d{2}|backlog)/i.test(l))
     .slice(0, 5);
 
-  const cgpaMatch = cleanText.match(/(?:cgpa|gpa)[^0-9]{0,20}(\d(?:\.\d{1,2})?\s*(?:\/\s*(?:10|4(?:\.0)?))?|\d{2}%)/i);
+  const cgpaMatch =
+    cleanText.match(
+      /(?:cgpa|gpa)[^0-9\n]{0,20}(\d(?:\.\d{1,2})?\s*(?:\/\s*(?:10|4(?:\.0)?))?|\d{2}%)/i
+    ) ||
+    cleanText.match(
+      /\b(\d(?:\.\d{1,2})?\s*(?:\/\s*(?:10|4(?:\.0)?))?)\s*\+?\s*(?:cgpa|gpa)\b/i
+    );
   const cgpaThreshold = cgpaMatch ? cgpaMatch[1].trim() : "";
 
   const prefIndex = lower.search(/(?:^|\n)\s*(?:preferred|nice to have|bonus|optional)\b/i);

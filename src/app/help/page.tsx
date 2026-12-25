@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/layout/app-shell";
+import { FeedbackForm } from "@/components/support/feedback-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function HelpPage() {
@@ -31,6 +32,7 @@ export default function HelpPage() {
             </p>
           </CardContent>
         </Card>
+        <FeedbackForm />
       </div>
     </AppShell>
   );

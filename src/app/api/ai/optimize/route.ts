@@ -11,6 +11,7 @@ import { getAuthContext } from "@/lib/auth/guards";
 const optimizeRequestSchema = z.object({
   mode: z.enum([
     "tailor_jd",
+    "jd_tailor",
     "summary",
     "objective",
     "bullets",

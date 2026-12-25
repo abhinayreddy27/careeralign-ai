@@ -40,6 +40,41 @@ function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
+export function parseAndValidateAiJson<T>(
+  rawText: string,
+  schema: z.ZodType<T>
+): { ok: true; data: T } | { ok: false; error: string; status: number } {
+  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    return { ok: false, error: "AI returned non-JSON output.", status: 502 };
+  }
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(jsonMatch[0]);
+  } catch {
+    return { ok: false, error: "AI returned malformed JSON.", status: 502 };
+  }
+  const validated = schema.safeParse(parsedJson);
+  if (!validated.success) {
+    return { ok: false, error: "AI response failed schema validation.", status: 502 };
+  }
+  return { ok: true, data: validated.data };
+}
+
+export function classifyProviderError(err: unknown, fallbackLabel: string): { error: string; status: number } {
+  const msg = err instanceof Error ? err.message : fallbackLabel;
+  if (/429|resource_exhausted|quota|rate limit/i.test(msg)) {
+    return {
+      error: "AI provider quota or rate limit reached. Try again later or use deterministic tools.",
+      status: 429,
+    };
+  }
+  if (/abort|timeout/i.test(msg)) {
+    return { error: "AI request timed out. Try again or use deterministic tools.", status: 504 };
+  }
+  return { error: msg, status: 502 };
+}
+
 async function withRetry<T>(fn: () => Promise<T>, retries = 1): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -109,12 +144,8 @@ export async function callAiJson<T>(
       }, 1);
       clearTimeout(timer);
 
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) return { ok: false, error: "AI returned non-JSON output.", status: 502 };
-      const parsed = schema.safeParse(JSON.parse(jsonMatch[0]));
-      if (!parsed.success) {
-        return { ok: false, error: "AI response failed schema validation.", status: 502 };
-      }
+      const validated = parseAndValidateAiJson(rawText, schema);
+      if (!validated.ok) return validated;
 
       recentUsageLog.unshift({
         provider: "openai",
@@ -128,21 +159,16 @@ export async function callAiJson<T>(
 
       return {
         ok: true,
-        data: parsed.data,
+        data: validated.data,
         model: env.OPENAI_MODEL,
         provider: "openai",
         promptVersion,
       };
     } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : "OpenAI request failed.",
-        status: 502,
-      };
+      return { ok: false, ...classifyProviderError(err, "OpenAI request failed.") };
     }
   }
 
-  // Default: Gemini provider
   if (!isGeminiConfigured()) {
     return {
       ok: false,
@@ -172,12 +198,8 @@ export async function callAiJson<T>(
     }, 1);
     clearTimeout(timer);
 
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) return { ok: false, error: "AI returned non-JSON output.", status: 502 };
-    const parsed = schema.safeParse(JSON.parse(jsonMatch[0]));
-    if (!parsed.success) {
-      return { ok: false, error: "AI response failed schema validation.", status: 502 };
-    }
+    const validated = parseAndValidateAiJson(text, schema);
+    if (!validated.ok) return validated;
 
     recentUsageLog.unshift({
       provider: "gemini",
@@ -191,17 +213,13 @@ export async function callAiJson<T>(
 
     return {
       ok: true,
-      data: parsed.data,
+      data: validated.data,
       model: env.GEMINI_MODEL,
       provider: "gemini",
       promptVersion,
     };
   } catch (err) {
     clearTimeout(timer);
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : "Gemini API request failed.",
-      status: 502,
-    };
+    return { ok: false, ...classifyProviderError(err, "Gemini API request failed.") };
   }
 }
